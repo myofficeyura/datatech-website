@@ -100,7 +100,9 @@ export const normPhone = (s: string) => {
 export const normName = (s: string) => (s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9əıöüğşç ]/g, "").replace(/\s+/g, " ").trim();
 export const normUser = (s: string) => (s || "").trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?[^/]+\//, "").replace(/\/.*$/, "").toLowerCase();
 
-export type RosterRow = { email: string; name: string; phone: string; waName: string; faculty: string; year: string; instagram: string; tiktok: string; linkedin: string; github: string; kaggle: string; joined: string };
+export type RosterRow = { email: string; name: string; phone: string; waName: string; faculty: string; year: string; instagram: string; tiktok: string; linkedin: string; github: string; kaggle: string; joined: string;
+  /** Formun əlavə sahələri (avtomatik sinxronda doldurulur). */
+  major?: string; level?: string; interests?: string; heard?: string; discord?: string };
 
 /** CSV oxuyucu (dırnaqlı sahələr, vergül və ya nöqtəli vergül). */
 export function parseCsv(text: string): string[][] {
@@ -119,13 +121,21 @@ export function parseCsv(text: string): string[][] {
 /** Google Form cavab cədvəlini (CSV) üzv siyahısına çevirir. Sütunları başlığa görə tapır. */
 export function parseRoster(csv: string): RosterRow[] {
   const [head, ...rows] = parseCsv(csv);
-  const find = (...keys: string[]) => head.findIndex((h) => keys.some((k) => h.toLowerCase().includes(k)));
+  return parseRosterRows(head || [], rows);
+}
+
+/** Başlıq + sətirlərdən üzv siyahısı (CSV yükləmə və Google Sheets avtomatik sinxronu eyni qaydanı işlədir). */
+export function parseRosterRows(head: string[], rows: string[][]): RosterRow[] {
+  // "İ".toLowerCase() = "i" + birləşən nöqtə (U+0307) olur; onu silirik ki, "İxtisas" tapılsın.
+  const low = (h: string) => String(h).toLowerCase().replace(/\u0307/g, "");
+  const find = (...keys: string[]) => head.findIndex((h) => keys.some((k) => low(h).includes(k)));
   const ix = {
     ts: find("timestamp", "vaxt", "zaman"), name: find("ad və soyad", "ad ve soyad", "name"), email: find("bmu e-poçt", "e-poçt", "email"),
     phone: find("whatsapp nömrə"), waName: find("whatsapp-da ad"), faculty: find("fakültə"), year: find("kurs"),
     ig: find("instagram"), tt: find("tiktok"), li: find("linkedin"), gh: find("github"), kg: find("kaggle"),
+    major: find("ixtisas"), level: find("səviyyə"), interests: find("maraqlandır"), heard: find("xəbər tut"), dc: find("discord"),
   };
-  const g = (r: string[], i: number) => (i >= 0 ? (r[i] || "").trim() : "");
+  const g = (r: string[], i: number) => (i >= 0 ? String(r[i] ?? "").trim() : "");
   const byEmail = new Map<string, RosterRow>();
   for (const r of rows) {
     const email = g(r, ix.email).toLowerCase(); if (!email.includes("@")) continue;
@@ -134,6 +144,7 @@ export function parseRoster(csv: string): RosterRow[] {
       email, name: g(r, ix.name), phone: normPhone(g(r, ix.phone)), waName: g(r, ix.waName), faculty: g(r, ix.faculty), year: g(r, ix.year),
       instagram: u(g(r, ix.ig)), tiktok: u(g(r, ix.tt)), linkedin: g(r, ix.li).toLowerCase().replace(/^.*linkedin\.com\/in\//, "").replace(/\/.*$/, ""),
       github: u(g(r, ix.gh)), kaggle: u(g(r, ix.kg)), joined: g(r, ix.ts),
+      major: g(r, ix.major), level: g(r, ix.level), interests: g(r, ix.interests), heard: g(r, ix.heard), discord: u(g(r, ix.dc)),
     });
   }
   return [...byEmail.values()];
@@ -181,10 +192,10 @@ export function makeMatcher(roster: RosterRow[], aliases: Map<string, string> = 
 }
 
 /** WhatsApp "Söhbəti ixrac et" (.txt) faylını oxuyur. Android və iPhone formatlarını tanıyır. */
-export function parseWhatsapp(text: string): { day: string; sender: string; body: string }[] {
-  const out: { day: string; sender: string; body: string }[] = [];
+export function parseWhatsapp(text: string): { day: string; sender: string; body: string; time?: string }[] {
+  const out: { day: string; sender: string; body: string; time?: string }[] = [];
   const re = /^‎?\[?(\d{1,2})[./-](\d{1,2})[./-](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(?:[AP]M)?\]?\s*(?:-\s*)?([^:]{1,80}?):\s(.*)$/i;
-  let last: { day: string; sender: string; body: string } | null = null;
+  let last: { day: string; sender: string; body: string; time?: string } | null = null;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/[‎ ]/g, " ").trim();
     const m = line.match(re);
@@ -192,14 +203,17 @@ export function parseWhatsapp(text: string): { day: string; sender: string; body
       let [, d, mo, y] = m; if (y.length === 2) y = "20" + y;
       // ay/gün sırası: gün 12-dən böyükdürsə aydındır, yoxsa D.M (Azərbaycan formatı) qəbul edilir
       if (Number(mo) > 12) [d, mo] = [mo, d];
-      last = { day: `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`, sender: m[6].trim(), body: m[7] };
+      // saat (12 saatlıq formatda PM-i 24 saata çeviririk)
+      let hh = Number(m[4]); const pm = /\d\s*PM\]?\s*/i.test(line.slice(0, 40)), am = /\d\s*AM\]?\s*/i.test(line.slice(0, 40));
+      if (pm && hh < 12) hh += 12; if (am && hh === 12) hh = 0;
+      last = { day: `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`, sender: m[6].trim(), body: m[7], time: `${String(hh).padStart(2, "0")}:${m[5]}` };
       out.push(last);
     } else if (last && line) last.body += "\n" + line; // çoxsətirli mesaj
   }
   return out;
 }
 
-const SYSTEM_MSG = /(media omitted|şəkil buraxıldı|<media|image omitted|video omitted|sticker omitted|bu mesaj silindi|this message was deleted|deleted this message|joined using|qoşuldu|left$|tərk etdi|added|removed|changed|əlavə etdi|çıxartdı)/i;
+export const SYSTEM_MSG = /(media omitted|şəkil buraxıldı|<media|image omitted|video omitted|sticker omitted|bu mesaj silindi|this message was deleted|deleted this message|joined using|qoşuldu|left$|tərk etdi|added|removed|changed|əlavə etdi|çıxartdı)/i;
 /** WhatsApp mesajlarını siqnallara çevirir: mənalı (3+ söz) = wa_msg, qısa = wa_short; media/sistem mesajları sayılmır. */
 export function whatsappSignals(msgs: ReturnType<typeof parseWhatsapp>, match: ReturnType<typeof makeMatcher>) {
   const agg = new Map<string, Signal>(); const unknown = new Map<string, number>();

@@ -1,0 +1,9 @@
+# Docker Desktop: bu qovluqda "docker compose up -d" yaz. İlk dəfə QR üçün: "docker compose logs -f".
+services:
+  collector:
+    build: .
+    container_name: datatech-collector
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

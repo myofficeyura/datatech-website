@@ -42,7 +42,7 @@ async function loadEvents(sinceDays: number): Promise<Ev[]> {
 }
 
 /* ---------- kiçik vizual komponentlər ---------- */
-function Kpi({ label, now, prev, hint }: { label: string; now: number; prev?: number; hint?: string }) {
+export function Kpi({ label, now, prev, hint }: { label: string; now: number; prev?: number; hint?: string }) {
   const d = prev == null ? null : prev === 0 ? (now > 0 ? 100 : 0) : Math.round(((now - prev) / prev) * 100);
   return (
     <div className="panel kpi a-kpi" title={hint}>
@@ -52,7 +52,7 @@ function Kpi({ label, now, prev, hint }: { label: string; now: number; prev?: nu
     </div>
   );
 }
-function Columns({ data, unit }: { data: [string, number][]; unit: string }) {
+export function Columns({ data, unit }: { data: [string, number][]; unit: string }) {
   const max = Math.max(1, ...data.map((d) => d[1]));
   return (
     <>
@@ -68,7 +68,7 @@ function Columns({ data, unit }: { data: [string, number][]; unit: string }) {
     </>
   );
 }
-function HBars({ data, total, empty = "Hələ məlumat yoxdur", max = 10, fmt }: { data: [string, number][]; total?: number; empty?: string; max?: number; fmt?: (k: string) => string }) {
+export function HBars({ data, total, empty = "Hələ məlumat yoxdur", max = 10, fmt }: { data: [string, number][]; total?: number; empty?: string; max?: number; fmt?: (k: string) => string }) {
   if (!data.length) return <p className="note">{empty}</p>;
   const top = Math.max(1, data[0][1]); const sum = total ?? data.reduce((s, d) => s + d[1], 0);
   return (
@@ -83,7 +83,7 @@ function HBars({ data, total, empty = "Hələ məlumat yoxdur", max = 10, fmt }:
     </div>
   );
 }
-function Card({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
+export function Card({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return <section className="panel box a-card"><h3>{title}{action}</h3>{children}</section>;
 }
 

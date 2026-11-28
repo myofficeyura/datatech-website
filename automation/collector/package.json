@@ -1,0 +1,19 @@
+{
+  "name": "datatech-collector",
+  "version": "1.0.0",
+  "description": "DataTech: WhatsApp və Discord qruplarından avtomatik data toplayıb sayta göndərir",
+  "type": "module",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env index.js",
+    "test-connection": "node --env-file-if-exists=.env index.js --test"
+  },
+  "dependencies": {
+    "baileys": "7.0.0-rc14",
+    "discord.js": "14.28.1",
+    "pino": "10.4.0",
+    "qrcode-terminal": "0.12.0"
+  }
+}

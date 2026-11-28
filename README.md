@@ -9,6 +9,7 @@ Bakı Mühəndislik Universitetinin AI & Data Science icması DataTech-in saytı
 - **İcma:** resurslar, layihələr / Demo Day, yarışlar, komanda axtar, həftəlik quiz, mentor 1:1 görüş, karyera lövhəsi, AI xəbər lenti (RSS), bloq, qalereya, statistika, tərəfdaşlar, FAQ, həmişə açıq rəy forması.
 - **AI köməkçi:** sağ altda. Claude Haiku 5.5, yalnız saytdakı məlumatla cavab verir, gündə 20 sual limiti (`app/api/chat/route.ts`).
 - **Admin paneli** (`/admin`): gizli QR izləmə generatoru (`/r/<kod>` skanları sayır), müraciətlər, qeydiyyatlar, xal və nişan vermək, sertifikat vermək, layihələri təsdiqləmək, karyera elanları, rəylər, mesajlar, mentor görüşləri. Hər cədvəl CSV kimi yüklənir.
+- **İcmal (avtomatik data)** (`/admin` → İcmal): üzv forması (Google Sheets), WhatsApp söhbət qrupu, Discord, sayt, tədbir check-in, Instagram, TikTok bir yerdə. Qrupa qoşulan/çıxan, gündəlik mesaj, ən aktiv üzvlər, saatlar, açar sözlər, "qrupdadır amma formu doldurmayıb" siyahıları, AI ilə mövzu və rol analizi. Hamısı özü toplanır və reytinqə (`imports/auto-*`) düşür. Ətraflı: aşağıda "Avtomatik data".
 - Dizayn: qaranlıq tema defolt, işıqlı tema, AZ/EN, telefonda alt menyu, kompüterdə sol menyu.
 
 ## Demo rejimi
@@ -37,6 +38,21 @@ npm run dev
 1. vercel.com → **Add New → Project → Import** bu repo.
 2. Environment Variables-a `.env.example`-dakı dəyişənləri əlavə et. `GEMINI_API_KEY` (və ya `ANTHROPIC_API_KEY`) və `CHAT_COOKIE_SECRET` gizlidir, yalnız Vercel-də saxla.
 3. Deploy.
+
+## Avtomatik data
+
+Hər şey sayt serverinə (`/api/ingest`) gəlir və Firestore-un `auto_*` kolleksiyalarına yazılır (yalnız server oxuyur, heç nə silinmir). Admin paneli onu `/api/auto/*` ilə göstərir.
+
+| Mənbə | Necə gəlir |
+|---|---|
+| Üzv forması (Google Sheets) | Cədvələ qoşulan Apps Script: hər yeni cavab dərhal, qalanı 6 saatdan bir (`lib/autoScripts.ts`) |
+| WhatsApp söhbət qrupu, Discord | `automation/collector` proqramı (Docker və ya Node 22). WhatsApp-ı "əlaqəli cihaz" kimi yalnız oxuyur |
+| Köhnə WhatsApp tarixçəsi | İcmal → Qoşulmalar → ixrac .txt faylını yüklə |
+| Sayt, tədbir check-in | Artıq Firestore-dadır, gecə cəmlənir |
+| Instagram, TikTok | Rəsmi API, hər gecə (token admin paneldə yazılır) |
+| AI analiz | Gemini, hər gecə son 7 gün. Ad/telefon göndərilmir |
+
+Lazım olan Vercel dəyişənləri: `FIREBASE_SERVICE_ACCOUNT` (məcburi), `CRON_SECRET`, `GEMINI_API_KEY`. Qoşulma açarları və hazır kodlar admin paneldə: İcmal → Qoşulmalar. Gecə işi `vercel.json`-dakı cron ilə 00:00 (Bakı) işləyir.
 
 ## Məzmunu dəyişmək
 
