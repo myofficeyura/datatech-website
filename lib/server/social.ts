@@ -29,10 +29,35 @@ async function saveSnapshot(platform: string, snap: Record<string, unknown>, ite
   await b.commit();
 }
 
+/** Facebook tokenindən Instagram Business hesabının ID-sini tapır (debug_token → /me/accounts → /me). */
+async function findIgUserId(token: string): Promise<string | null> {
+  const q = `access_token=${encodeURIComponent(token)}`, fb = `https://graph.facebook.com/${IG_VER}`;
+  try {
+    const d = await getJson(`${fb}/debug_token?input_token=${encodeURIComponent(token)}&${q}`);
+    for (const g of d.data?.granular_scopes || []) if (String(g.scope).startsWith("instagram") && g.target_ids?.[0]) return String(g.target_ids[0]);
+  } catch (e) { console.error("ig debug_token", e); }
+  try {
+    const a = await getJson(`${fb}/me/accounts?fields=instagram_business_account&limit=50&${q}`);
+    for (const p of a.data || []) if (p.instagram_business_account?.id) return String(p.instagram_business_account.id);
+  } catch (e) { console.error("ig me/accounts", e); }
+  try {
+    const m = await getJson(`${fb}/me?fields=id,username&${q}`);
+    if (m.username && m.id) return String(m.id);
+  } catch (e) { console.error("ig me", e); }
+  return null;
+}
+
 export async function fetchInstagram() {
   const cfg = (await socialConfig()).instagram;
   if (!cfg?.token) return { skipped: "token yoxdur" };
   let token = cfg.token;
+  // "EA…" tokenləri Facebook Graph tokenidir (Unified login / system user). Onlar graph.instagram.com-da işləmir.
+  const fbToken = /^EA/.test(token);
+  if (fbToken && !cfg.fbUserId) {
+    const id = await findIgUserId(token);
+    if (!id) throw new Error("Facebook tokeni üçün Instagram hesab ID-si tapılmadı. 'Köhnə üsul' bölməsinə ID-ni (1784… ilə başlayır) yaz.");
+    cfg.fbUserId = id; await saveSocialConfig({ instagram: { fbUserId: id } });
+  }
   const fbMode = Boolean(cfg.fbUserId);
   // Instagram Login tokeni 60 gün yaşayır; 20 gündən köhnədirsə yeniləyirik.
   if (!fbMode && (!cfg.tokenAt || Date.now() - cfg.tokenAt > 20 * 864e5)) {
