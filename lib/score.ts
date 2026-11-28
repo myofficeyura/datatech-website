@@ -139,10 +139,11 @@ export function parseRosterRows(head: string[], rows: string[][]): RosterRow[] {
   const byEmail = new Map<string, RosterRow>();
   for (const r of rows) {
     const email = g(r, ix.email).toLowerCase(); if (!email.includes("@")) continue;
-    const u = (v: string) => (v.toLowerCase() === "yox" ? "" : normUser(v));
+    const none = (v: string) => /^(yox|yoxdur|-|—)$/i.test(v.trim());
+    const u = (v: string) => (none(v) ? "" : normUser(v));
     byEmail.set(email, { // eyni adam iki dəfə doldurubsa, sonuncu qalır
       email, name: g(r, ix.name), phone: normPhone(g(r, ix.phone)), waName: g(r, ix.waName), faculty: g(r, ix.faculty), year: g(r, ix.year),
-      instagram: u(g(r, ix.ig)), tiktok: u(g(r, ix.tt)), linkedin: g(r, ix.li).toLowerCase().replace(/^.*linkedin\.com\/in\//, "").replace(/\/.*$/, ""),
+      instagram: u(g(r, ix.ig)), tiktok: u(g(r, ix.tt)), linkedin: none(g(r, ix.li)) ? "" : g(r, ix.li).toLowerCase().replace(/^.*linkedin\.com\/in\//, "").replace(/\/.*$/, ""),
       github: u(g(r, ix.gh)), kaggle: u(g(r, ix.kg)), joined: g(r, ix.ts),
       major: g(r, ix.major), level: g(r, ix.level), interests: g(r, ix.interests), heard: g(r, ix.heard), discord: u(g(r, ix.dc)),
     });
