@@ -339,6 +339,18 @@ textarea.input{height:auto;min-height:110px;padding:12px 14px;resize:vertical}
 .news-item{display:flex;flex-direction:column;gap:4px;padding:16px 18px;text-decoration:none}
 .news-item:hover{border-color:var(--blue-hi)}
 .news-item small{color:var(--muted);font-size:12px}
+.news-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+.news-card{display:flex;flex-direction:column;padding:0;overflow:hidden;text-decoration:none;color:inherit;transition:transform .18s,border-color .18s}
+.news-card:hover{border-color:var(--blue-hi);transform:translateY(-2px)}
+.news-img{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,rgba(47,107,255,.35),rgba(47,107,255,.08) 60%,rgba(255,184,0,.18));overflow:hidden}
+.news-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
+.news-card:hover .news-img img{transform:scale(1.04)}
+.news-src{position:absolute;left:10px;bottom:10px;background:rgba(8,14,30,.78);color:#fff;font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:999px;backdrop-filter:blur(4px)}
+.news-body{display:flex;flex-direction:column;gap:6px;padding:14px 16px 16px;flex:1}
+.news-body b{font-size:16px;line-height:1.35}
+.news-body p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.news-body small{color:var(--muted);font-size:12px;margin-top:auto}
+@media(min-width:900px){.news-card.lead{grid-column:span 2;flex-direction:row}.news-card.lead .news-img{flex:1.2;aspect-ratio:auto;min-height:260px}.news-card.lead .news-body{flex:1;justify-content:center}.news-card.lead .news-body b{font-size:21px}}
 .bars-v{display:flex;align-items:flex-end;gap:10px;height:180px;padding-top:10px}
 .bars-v div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
 .bars-v i{display:block;width:100%;max-width:46px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,var(--blue-hi),var(--blue))}

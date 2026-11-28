@@ -111,7 +111,36 @@ function Cabinet() {
           </div>
         </div>
       </div>
+      <DeleteAccount />
     </>
+  );
+}
+
+/** Hesabı silmə: iki addımlı təsdiq (e-poçtu yazmaq lazımdır), təsadüfən basılmasın. */
+function DeleteAccount() {
+  const { user, deleteAccount, error } = useAuth();
+  const { lang } = useLang();
+  const az = lang === "az";
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!user || user.isAdmin) return null;
+  const ok = typed.trim().toLowerCase() === user.email.toLowerCase();
+  return (
+    <details className="panel box" style={{ marginTop: 16 }} open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary className="note" style={{ cursor: "pointer" }}>{az ? "Hesabı sil" : "Delete account"}</summary>
+      <p className="note" style={{ marginTop: 10 }}>{az
+        ? "Hesabın və profilin (ad, xallar, nişanlar, tədbir qeydiyyatları) həmişəlik silinəcək. Sonra eyni e-poçtla yenidən qeydiyyatdan keçə bilərsən. Təsdiq üçün e-poçtunu yaz:"
+        : "Your account and profile (name, points, badges, event registrations) will be deleted for good. You can sign up again with the same email later. Type your email to confirm:"}</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+        <input className="input" style={{ flex: 1, minWidth: 200 }} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={user.email} aria-label={az ? "E-poçt" : "Email"} />
+        <button className="btn sm" type="button" disabled={!ok || busy} style={{ background: "var(--red, #d64545)", color: "#fff" }}
+          onClick={async () => { setBusy(true); const done = await deleteAccount(); setBusy(false); if (done) location.href = "/"; }}>
+          {busy ? (az ? "Silinir…" : "Deleting…") : (az ? "Həmişəlik sil" : "Delete for good")}
+        </button>
+      </div>
+      {error && <p className="note" style={{ marginTop: 8, color: "var(--red, #d64545)" }}>{error}</p>}
+    </details>
   );
 }
 

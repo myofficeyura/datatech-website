@@ -4,7 +4,7 @@ import { useLang } from "@/lib/i18n";
 import { PageHead } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 
-type Item = { title: string; link: string; date: string; source: string };
+type Item = { title: string; link: string; date: string; source: string; image?: string; summary?: string };
 
 export default function News() {
   const { t, lang } = useLang();
@@ -22,11 +22,20 @@ export default function News() {
       <PageHead eyebrow={t("news")} title={az ? "AI dünyasında nə var" : "What's new in AI"} lead={az ? "Etibarlı mənbələrdən avtomatik toplanır, hər 3 saatdan bir yenilənir. Xəbərlər ingiliscədir." : "Collected automatically from trusted sources, refreshed every 3 hours."} />
       {items === null && <div className="empty">{t("loading")}</div>}
       {items?.length === 0 && <div className="panel empty"><Icon name="news" /><b>{az ? "Xəbərlər hazırda yüklənmədi" : "News couldn't be loaded right now"}</b><p>{az ? "Bir az sonra yenidən bax." : "Check back shortly."}</p></div>}
-      <div className="grid2">
-        {items?.map((i) => (
-          <a key={i.link} href={i.link} target="_blank" rel="noreferrer" className="panel news-item">
-            <small>{i.source} · {ago(i.date)}</small>
-            <b style={{ fontSize: 16, lineHeight: 1.35 }}>{i.title}</b>
+      <div className="news-grid">
+        {items?.map((i, n) => (
+          <a key={i.link} href={i.link} target="_blank" rel="noreferrer" className={`panel news-card${n === 0 ? " lead" : ""}`}>
+            <div className="news-img">
+              {i.image
+                ? <img src={i.image} alt="" loading={n < 4 ? "eager" : "lazy"} referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).classList.add("noimg"); e.currentTarget.remove(); }} />
+                : null}
+              <span className="news-src">{i.source}</span>
+            </div>
+            <div className="news-body">
+              <b>{i.title}</b>
+              {i.summary && <p>{i.summary}</p>}
+              <small>{ago(i.date)}</small>
+            </div>
           </a>
         ))}
       </div>

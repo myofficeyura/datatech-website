@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import {
   createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged, sendEmailVerification, sendPasswordResetEmail,
-  signInWithEmailAndPassword, signInWithPopup, signOut as fbSignOut, updateProfile,
+  deleteUser, signInWithEmailAndPassword, signInWithPopup, signOut as fbSignOut, updateProfile,
 } from "firebase/auth";
 import { ADMIN_EMAILS, ALLOWED_DOMAIN, fb, firebaseEnabled, isAllowedEmail } from "./firebase";
 import { getRecord, setRecord } from "./store";
@@ -27,9 +27,11 @@ type Ctx = {
   /** Google yalnız admin üçündür. */
   signInGoogle: () => Promise<void>;
   signOut: () => Promise<void>; refresh: () => Promise<void>;
+  /** Hesabı və profil məlumatlarını həmişəlik silir. Uğurlu olsa true qaytarır. */
+  deleteAccount: () => Promise<boolean>;
 };
 const noop = async () => {};
-const AuthCtx = createContext<Ctx>({ user: null, ready: false, error: null, pending: null, signIn: noop, signInEmail: noop, signUpEmail: noop, resetPassword: noop, resendVerify: noop, checkVerified: noop, signInGoogle: noop, signOut: noop, refresh: noop });
+const AuthCtx = createContext<Ctx>({ user: null, ready: false, error: null, pending: null, signIn: noop, signInEmail: noop, signUpEmail: noop, resetPassword: noop, resendVerify: noop, checkVerified: noop, signInGoogle: noop, signOut: noop, refresh: noop, deleteAccount: async () => false });
 
 // Firebase xəta kodlarını Azərbaycan dilinə çevirir.
 function azErr(e: unknown) {
@@ -89,8 +91,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!u || !u.email) { setUser(null); setPending(null); setReady(true); return; }
       const admin = ADMIN_EMAILS.includes(u.email.toLowerCase());
       const google = u.providerData.some((p) => p.providerId === "google.com");
-      // Tələbələr yalnız BMU e-poçtu + şifrə ilə; Google ilə giriş yalnız admin üçündür.
-      if (!isAllowedEmail(u.email) || (google && !admin)) {
+      // Google düyməsi admin üçündür, amma BMU (Google Workspace) hesabına Google bağlanıbsa tələbəni bloklamırıq:
+      // Google bu ünvanı özü təsdiqləyir və Firebase hesabı avtomatik ona bağlayır. Yalnız BMU-dan kənar Google hesablarını rədd edirik.
+      if (!isAllowedEmail(u.email) || (google && !admin && !studentEmail(u.email))) {
         setError(google && !admin ? "Google ilə giriş yalnız admin üçündür. BMU e-poçtun və şifrənlə daxil ol və ya qeydiyyatdan keç." : `Yalnız @${ALLOWED_DOMAIN} ünvanı ilə daxil olmaq olar.`);
         await fbSignOut(f.auth); setUser(null); setReady(true); return;
       }
@@ -163,13 +166,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!f) { try { localStorage.removeItem("dt-demo-signed"); } catch {} setUser(null); return; }
     setPending(null); await fbSignOut(f.auth);
   };
+  const deleteAccount = async () => {
+    setError(null); const f = fb(); const u = f?.auth.currentUser;
+    if (!f || !u) { signOut(); return true; }
+    try {
+      const token = await u.getIdToken(true);
+      const r = await fetch("/api/account/delete", { method: "POST", headers: { authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Xəta (${r.status})`);
+      await deleteUser(u);
+      try { sessionStorage.removeItem("dt-signed"); } catch {}
+      setUser(null); setPending(null);
+      return true;
+    } catch (e) {
+      if ((e as { code?: string })?.code === "auth/requires-recent-login") {
+        setError("Təhlükəsizlik üçün çıxış edib yenidən daxil ol, sonra hesabı sil. Profil məlumatların artıq silinib.");
+        await fbSignOut(f.auth);
+      } else setError(azErr(e));
+      return false;
+    }
+  };
   const refresh = async () => {
     const f = fb();
     const u = f?.auth.currentUser;
     if (u?.email) setUser(await loadProfile(u.uid, u.email, u.displayName || ""));
   };
 
-  return <AuthCtx.Provider value={{ user, ready, error, pending, signIn, signInEmail, signUpEmail, resetPassword, resendVerify, checkVerified, signInGoogle, signOut, refresh }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, ready, error, pending, signIn, signInEmail, signUpEmail, resetPassword, resendVerify, checkVerified, signInGoogle, signOut, refresh, deleteAccount }}>{children}</AuthCtx.Provider>;
 }
 export const useAuth = () => useContext(AuthCtx);
 export { firebaseEnabled };
