@@ -142,7 +142,7 @@ export const POINTS = {
 };
 
 // Qeydiyyat formasındakı fakültələr. Boşdursa, sahə sərbəst mətn olur.
-export const FACULTIES: string[] = ["İKT", "Yeni korpus", "İBF", "Dillər"];
+export const FACULTIES: string[] = ["İnformasiya və kompüter texnologiyaları", "Mühəndislik", "İqtisadiyyat və idarəetmə", "Memarlıq və inşaat"];
 
 export const NAV = {
   main: [
