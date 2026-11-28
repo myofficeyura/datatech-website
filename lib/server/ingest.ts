@@ -59,7 +59,7 @@ export async function ingestMessages(src: ChatSource, list: InMsg[], via: "bot" 
   const pSnaps = await d.getAll(...pids.map((p) => d.doc(`auto_people/${src}_${p}`)));
   const people = new Map(pids.map((p, i) => [p, pSnaps[i]]));
 
-  const daily = new Map<string, Agg>(); const month = new Map<string, { pid: string; month: string; name: string; pn9: string; days: Map<string, { m: number; s: number }> }>();
+  const daily = new Map<string, Agg>(); const month = new Map<string, { pid: string; month: string; name: string; pn9: string; username: string; days: Map<string, { m: number; s: number }> }>();
   const per = new Map<string, { name: string; pn: string; lid: string; username: string; min: number; max: number; msgs: number; q: number; links: number; replies: number; react: number; names: Set<string> }>();
   const ops: ((b: FirebaseFirestore.WriteBatch) => void)[] = [];
   let minAt = Infinity, maxAt = 0;
@@ -89,7 +89,7 @@ export async function ingestMessages(src: ChatSource, list: InMsg[], via: "bot" 
     per.set(p, pr);
     if (a.score && !isReact) {
       const key = `${day.slice(0, 7)}_${p}`;
-      const mo = month.get(key) || { pid: p, month: day.slice(0, 7), name, pn9: phone9(pn), days: new Map() };
+      const mo = month.get(key) || { pid: p, month: day.slice(0, 7), name, pn9: phone9(pn), username: String(m.sender.username || ""), days: new Map() };
       const dd = mo.days.get(day) || { m: 0, s: 0 }; dd[a.score]++; mo.days.set(day, dd); if (name) mo.name = name; month.set(key, mo);
     }
   }
@@ -99,7 +99,7 @@ export async function ingestMessages(src: ChatSource, list: InMsg[], via: "bot" 
     replies: inc(g.replies), words: inc(g.words), senders: mapInc(g.senders), hours: mapInc(g.hours), kinds: mapInc(g.kinds),
   }, { merge: true }));
   for (const [key, mo] of month) ops.push((b) => b.set(d.doc(`auto_month/${src}_${key}`), {
-    src, month: mo.month, pid: mo.pid, name: mo.name, pn9: mo.pn9,
+    src, month: mo.month, pid: mo.pid, name: mo.name, pn9: mo.pn9, ...(mo.username ? { username: mo.username } : {}),
     days: Object.fromEntries([...mo.days.entries()].map(([day, v]) => [day, { m: inc(v.m), s: inc(v.s) }])),
   }, { merge: true }));
   for (const [p, pr] of per) {

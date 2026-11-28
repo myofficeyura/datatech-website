@@ -29,26 +29,30 @@ async function writeSignals(d: Firestore, base: string, meta: Record<string, unk
   await b.commit();
 }
 
-/** Bir ay üçün WhatsApp (və gələcəkdə Discord) mesajlarından reytinq siqnalları. */
-export async function rebuildChatScore(month: string, src: "whatsapp" = "whatsapp") {
+/** Bir ay üçün WhatsApp və ya Discord mesajlarından reytinq siqnalları. İkisi də eyni "söhbət" kanalına düşür.
+ *  Discord üzvü formadakı "Discord istifadəçi adı" ilə (yoxdursa ad ilə) tanınır. */
+export async function rebuildChatScore(month: string, src: "whatsapp" | "discord" = "whatsapp") {
   const d = db();
   const { match } = await loadMatcher(d);
   const docs = await d.collection("auto_month").where("src", "==", src).where("month", "==", month).get();
   const signals: Signal[] = []; const unknown = new Map<string, number>();
   for (const x of docs.docs) {
     const pn9 = String(x.get("pn9") || ""); const name = String(x.get("name") || "");
-    const who = (pn9 && match.byWhatsapp(pn9)) || (name && match.byWhatsapp(name)) || null;
+    const user = String(x.get("username") || "");
+    const who = src === "discord"
+      ? (user && match.byUser("dc", user)) || (name && match.byUser("dc", name)) || (name && match.byWhatsapp(name)) || null
+      : (pn9 && match.byWhatsapp(pn9)) || (name && match.byWhatsapp(name)) || null;
     const days = (x.get("days") || {}) as Record<string, { m?: number; s?: number }>;
     let n = 0;
     for (const [day, v] of Object.entries(days)) {
       n += (v.m || 0) + (v.s || 0);
       if (!who) continue;
-      if (v.m) signals.push({ member: who, day, channel: "whatsapp", kind: "wa_msg", n: v.m, source: "whatsapp" });
-      if (v.s) signals.push({ member: who, day, channel: "whatsapp", kind: "wa_short", n: v.s, source: "whatsapp" });
+      if (v.m) signals.push({ member: who, day, channel: "whatsapp", kind: "wa_msg", n: v.m, source: src });
+      if (v.s) signals.push({ member: who, day, channel: "whatsapp", kind: "wa_short", n: v.s, source: src });
     }
-    if (!who && n) { const label = name || x.get("pid"); unknown.set(`${label}${pn9 ? ` (…${pn9.slice(-4)})` : ""}`, n); }
+    if (!who && n) { const label = (src === "discord" && user ? "@" + user : name) || x.get("pid"); unknown.set(`${label}${pn9 ? ` (…${pn9.slice(-4)})` : ""}`, n); }
   }
-  await writeSignals(d, `auto-${src}-${month}`, { source: `auto-${src}`, file: `Avtomatik: ${src === "whatsapp" ? "WhatsApp botu" : src} (${month})` },
+  await writeSignals(d, `auto-${src}-${month}`, { source: `auto-${src}`, file: `Avtomatik: ${src === "whatsapp" ? "WhatsApp" : "Discord botu"} (${month})` },
     signals, [...unknown.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} (${v})`));
   return { signals: signals.length, unknown: unknown.size, people: docs.size };
 }

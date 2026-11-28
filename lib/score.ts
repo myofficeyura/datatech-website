@@ -9,7 +9,7 @@ export const CHANNELS: { id: Channel; az: string; weight: number; target: number
   { id: "events",   az: "Tədbir iştirakı",      weight: 20, target: 30, how: "Check-in 10, vaxtında gəlmək +2, qeydiyyat 2" },
   { id: "lessons",  az: "Dərslərdə davamlılıq", weight: 20, target: 40, how: "Dərsə gəlmək 10, tapşırıq 5" },
   { id: "contrib",  az: "Töhfə",                weight: 15, target: 40, how: "Layihə 30, yarış 15, könüllülük 15, quiz düz cavab 2, rəy/form 3" },
-  { id: "whatsapp", az: "WhatsApp söhbət qrupu", weight: 10, target: 60, how: "Mənalı mesaj 1, qısa mesaj 0.3; gündə maks. 10 xal" },
+  { id: "whatsapp", az: "Söhbət (WhatsApp + Discord)", weight: 10, target: 60, how: "Mənalı mesaj 1, qısa mesaj 0.3; gündə maks. 10 xal" },
   { id: "web",      az: "Sayt",                 weight: 10, target: 30, how: "Aktiv gün 2, çatbot sualı 0.5, səhifə baxışı 0.2 (gündə maks. 4)" },
   { id: "social",   az: "Instagram və TikTok",  weight: 10, target: 20, how: "Şərh 2, paylaşma 3, DataTech-i tag/mention 5" },
   { id: "linkedin", az: "LinkedIn",             weight: 5,  target: 16, how: "Şərh 2, repost 4, DataTech-i qeyd edən post 8" },
@@ -172,7 +172,7 @@ export function makeMatcher(roster: RosterRow[], aliases: Map<string, string> = 
     email.set(r.email, r.email);
     if (r.phone) phone.set(r.phone, r.email);
     for (const n of [r.waName, r.name]) if (n) name.set(normName(n), r.email);
-    for (const [p, u] of [["ig", r.instagram], ["tt", r.tiktok], ["li", r.linkedin], ["gh", r.github], ["kg", r.kaggle]]) if (u) user.set(`${p}:${u}`, r.email);
+    for (const [p, u] of [["ig", r.instagram], ["tt", r.tiktok], ["li", r.linkedin], ["gh", r.github], ["kg", r.kaggle], ["dc", r.discord]]) if (u) user.set(`${p}:${u}`, r.email);
   }
   return {
     byWhatsapp(sender: string) {
@@ -180,7 +180,7 @@ export function makeMatcher(roster: RosterRow[], aliases: Map<string, string> = 
       const p = normPhone(sender); if (p.length === 9 && phone.has(p)) return phone.get(p)!;
       return name.get(normName(sender)) || null;
     },
-    byUser(platform: "ig" | "tt" | "li" | "gh" | "kg", u: string) { return user.get(`${platform}:${normUser(u)}`) || null; },
+    byUser(platform: "ig" | "tt" | "li" | "gh" | "kg" | "dc", u: string) { return user.get(`${platform}:${normUser(u)}`) || null; },
     byAny(v: string) {
       const a = aliases.get(aliasKey(v)); if (a) return a;
       const s = v.trim().toLowerCase();

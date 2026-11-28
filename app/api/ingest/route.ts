@@ -33,12 +33,12 @@ export async function POST(req: Request) {
         else if (e?.type === "heartbeat") await heartbeat(source, (e as { info?: Record<string, unknown> }).info);
       }
       // Reytinq siqnallarını ən çox 10 dəqiqədən bir yeniləyirik (cavabı gecikdirmədən).
-      if (source === "whatsapp" && msgs.length) after(async () => {
-        const ref = db().doc("auto_status/whatsapp");
+      if (msgs.length) after(async () => {
+        const ref = db().doc(`auto_status/${source}`);
         const last = (await ref.get()).get("rebuiltAt")?.toMillis?.() || 0;
         if (Date.now() - last < 10 * 6e4) return;
         await ref.set({ rebuiltAt: FieldValue.serverTimestamp() }, { merge: true });
-        await rebuildChatScore(baku(Date.now()).day.slice(0, 7)).catch((e) => console.error("rebuild", e));
+        await rebuildChatScore(baku(Date.now()).day.slice(0, 7), source).catch((e) => console.error("rebuild", e));
       });
     } else return Response.json({ ok: false, error: "naməlum mənbə" }, { status: 400 });
     return Response.json(out);

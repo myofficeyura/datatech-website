@@ -15,9 +15,9 @@ export async function runDaily(by: string) {
   const today = baku(Date.now()).day; const month = today.slice(0, 7);
   await step("site", () => rollupSite());
   await step("score", async () => {
-    const r: Record<string, unknown> = { [month]: await rebuildChatScore(month) };
+    const r: Record<string, unknown> = { [month]: await rebuildChatScore(month), [`discord ${month}`]: await rebuildChatScore(month, "discord") };
     // Ayın ilk 3 günü keçən ayı da yeniləyirik (gecikmiş mesajlar üçün).
-    if (Number(today.slice(8, 10)) <= 3) { const [y, m] = month.split("-").map(Number); const prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); r[prev] = await rebuildChatScore(prev); }
+    if (Number(today.slice(8, 10)) <= 3) { const [y, m] = month.split("-").map(Number); const prev = new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7); r[prev] = await rebuildChatScore(prev); r[`discord ${prev}`] = await rebuildChatScore(prev, "discord"); }
     return r;
   });
   await step("instagram", () => fetchInstagram());
