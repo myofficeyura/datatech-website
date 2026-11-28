@@ -2,8 +2,8 @@
 // bot, Google Sheets skripti və gündəlik cron bura yazır. `auto_*` kolleksiyaları Firestore qaydalarında
 // yoxdur, yəni brauzerdən heç kim (admin də) birbaşa oxuya bilmir; admin paneli onları /api/auto/* ilə alır.
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { verifyIdToken } from "@/lib/server/idtoken";
 
 export class SetupError extends Error {
   constructor(msg = "FIREBASE_SERVICE_ACCOUNT Vercel-də yoxdur") { super(msg); }
@@ -48,7 +48,7 @@ export async function requireAdmin(req: Request): Promise<string> {
   if (process.env.FIRESTORE_EMULATOR_HOST && process.env.DT_TEST_ADMIN === "1" && req.headers.get("x-test-admin")) return "test@admin";
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) throw new AuthError();
-  const t = await getAuth(a).verifyIdToken(token).catch(() => null);
+  const t = await verifyIdToken(token, String(a.options.projectId || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || ""));
   const email = String(t?.email || "");
   if (!t || !email || t.email_verified !== true) throw new AuthError();
   if (ADMIN_EMAILS.includes(email.toLowerCase())) return email.toLowerCase();
