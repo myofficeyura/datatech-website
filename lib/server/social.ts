@@ -93,7 +93,7 @@ export async function fetchTiktok() {
     await saveSocialConfig({ tiktok: { accessToken: t.access_token, refreshToken: t.refresh_token || cfg.refreshToken, expiresAt: Date.now() + t.expires_in * 1000 } });
   }
   const auth = { Authorization: `Bearer ${access}` };
-  const u = await getJson("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,username,follower_count,following_count,likes_count,video_count", { headers: auth });
+  const u = await getJson("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,follower_count,following_count,likes_count,video_count", { headers: auth });
   const user = u.data?.user || {};
   let items: Record<string, unknown>[] = [];
   try {
@@ -105,7 +105,7 @@ export async function fetchTiktok() {
       views: Number(x.view_count || 0), likes: Number(x.like_count || 0), comments: Number(x.comment_count || 0), shares: Number(x.share_count || 0), url: x.share_url || "",
     }));
   } catch (e) { console.error("tiktok videos", e); }
-  const snap = { username: user.username || user.display_name || "", followers: Number(user.follower_count || 0), following: Number(user.following_count || 0),
+  const snap = { username: user.display_name || "", followers: Number(user.follower_count || 0), following: Number(user.following_count || 0),
     likesTotal: Number(user.likes_count || 0), posts: Number(user.video_count || 0),
     views: items.reduce((s, m) => s + Number(m.views || 0), 0), likes: items.reduce((s, m) => s + Number(m.likes || 0), 0), comments: items.reduce((s, m) => s + Number(m.comments || 0), 0) };
   await saveSnapshot("tiktok", snap, items);
