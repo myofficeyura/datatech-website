@@ -68,7 +68,7 @@ function parseItems(text: string): Record<string, unknown>[] {
 // Hər modeli sınayır; hamısı alınmasa, bütün səhvləri göstərir (yalnız sonuncunu yox).
 async function searchGemini(prompt: string): Promise<{ text: string; model: string }> {
   const errs: string[] = [];
-  const deadline = Date.now() + 170000;
+  const deadline = Date.now() + 110000;
   for (const grounded of [true, false]) {
     for (const model of MODELS) {
       if (Date.now() > deadline) break;
