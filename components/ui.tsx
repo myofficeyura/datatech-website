@@ -179,7 +179,7 @@ export function SignInGate({ children, why }: { children: ReactNode; why?: strin
 
 /** Tələbə girişi: BMU e-poçtu + şifrə (qeydiyyat, giriş, şifrə bərpası). Google yalnız admin üçündür. */
 export function SignInCard({ why }: { why?: string }) {
-  const { error, pending, signInEmail, signUpEmail, resetPassword, resendVerify, checkVerified, signInGoogle, signOut } = useAuth();
+  const { error, pending, signInEmail, signUpEmail, resetPassword, resendVerify, checkVerified, signOut } = useAuth();
   const { lang } = useLang();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [busy, setBusy] = useState(false);
@@ -214,7 +214,6 @@ export function SignInCard({ why }: { why?: string }) {
       {error && <p className="err">{error}</p>}
       <div className="si-links">
         {mode === "in" && <button type="button" className="linkbtn" onClick={() => run(() => resetPassword(f.email))}>Şifrəni unutmusan?</button>}
-        <button type="button" className="linkbtn si-admin" onClick={() => run(signInGoogle)}>Admin girişi</button>
       </div>
     </div>
   );
