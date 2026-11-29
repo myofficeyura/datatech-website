@@ -107,7 +107,9 @@ Azərbaycan tələbələrinin qatıla biləcəyi onlayn beynəlxalq fürsətlər
 Bacardığın qədər çox tap (8-12 nəticə). Hər biri real olsun; link rəsmi elan və ya qeydiyyat səhifəsi olsun. Son tarix bilinmirsə, deadline boş qalsın. Son tarixi ${day}-dən əvvəl olanları yazma.
 Mətnlər Azərbaycan dilində. Cavabın sonunda bu formatda JSON massivi ver:
 [{"title":"ad","org":"təşkilatçı","type":"yarış|hakaton|təlim|təcrübə|könüllülük|təqaüd|tədbir","deadline":"YYYY-MM-DD və ya boş","link":"https://...","desc":"1-2 cümlə","place":"Bakı / onlayn / şəhər","online":true}]`;
-  const runs = await Promise.allSettled(TOPICS.map((t) => searchGemini(prompt(t))));
+  // Gemini-nin dəqiqəlik limitinə (429) düşməmək üçün eyni anda 2 axtarış.
+  const runs: PromiseSettledResult<{ text: string; model: string }>[] = [];
+  for (let i = 0; i < TOPICS.length; i += 2) runs.push(...(await Promise.allSettled(TOPICS.slice(i, i + 2).map((t) => searchGemini(prompt(t))))));
   const list: Record<string, unknown>[] = []; const notes: string[] = []; let model = "";
   for (const r of runs) {
     if (r.status === "rejected") { notes.push(String(r.reason?.message || r.reason).slice(0, 300)); continue; }

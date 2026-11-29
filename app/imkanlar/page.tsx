@@ -27,7 +27,7 @@ export default function Opportunities() {
   const az = lang === "az";
   const [items, setItems] = useState<Opp[] | null>(null);
   const [type, setType] = useState("");
-  useEffect(() => { fetch("/api/opps").then((r) => r.json()).then((j) => setItems(j.items || [])).catch(() => setItems([])); }, []);
+  useEffect(() => { fetch("/api/opps", { cache: "no-store" }).then((r) => r.json()).then((j) => setItems(j.items || [])).catch(() => setItems([])); }, []);
   const counts = useMemo(() => { const m = new Map<string, number>(); for (const o of items || []) m.set(o.type, (m.get(o.type) || 0) + 1); return m; }, [items]);
   const list = (items || []).filter((o) => !type || o.type === type);
   const fmt = (d: string) => `${Number(d.slice(8, 10))} ${(az ? AZM : ENM)[Number(d.slice(5, 7)) - 1]}`;
