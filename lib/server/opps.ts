@@ -14,7 +14,7 @@ export type Opp = {
   place: string; online: boolean; status: "live" | "pending" | "hidden" | "expired"; source: "ai" | "admin";
 };
 
-const MODELS = [process.env.GEMINI_SEARCH_MODEL, "gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"].filter(Boolean) as string[];
+const MODELS = [...new Set([process.env.GEMINI_SEARCH_MODEL, "gemini-flash-latest", "gemini-3.8-flash", "gemini-flash-lite-latest", "gemini-2.5-flash"].filter(Boolean) as string[])];
 const COL = "auto_opps";
 
 export const oppId = (link: string) => createHash("sha1").update(link.trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/[?#].*$/, "").replace(/\/$/, "")).digest("hex").slice(0, 20);
@@ -42,25 +42,33 @@ async function verify(link: string): Promise<string | null> {
   } catch { return null; }
 }
 
+async function callGemini(model: string, prompt: string, grounded: boolean) {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": (process.env.GEMINI_API_KEY || "").trim() },
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], ...(grounded ? { tools: [{ google_search: {} }] } : {}),
+      generationConfig: { maxOutputTokens: 8192, ...(/^gemini-[3-9]/.test(model) ? { thinkingConfig: { thinkingLevel: "low" } } : { temperature: 0.2 }) } }),
+    signal: AbortSignal.timeout(55000),
+  }).catch((e) => ({ status: 0, ok: false, json: async () => ({ error: { message: String(e?.name || "timeout") } }) }) as unknown as Response);
+  const data = await r.json().catch(() => null);
+  const text = r.ok ? (data?.candidates?.[0]?.content?.parts || []).map((p: { text?: string; thought?: boolean }) => (p.thought ? "" : p.text || "")).join("") : "";
+  return { status: r.status, text, msg: String(data?.error?.message || "").slice(0, 80) };
+}
+
+// Hər modeli sınayır; hamısı alınmasa, bütün səhvləri göstərir (yalnız sonuncunu yox).
 async function searchGemini(prompt: string): Promise<{ text: string; model: string }> {
-  let last = "";
-  for (const model of MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": (process.env.GEMINI_API_KEY || "").trim() },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], tools: [{ google_search: {} }],
-        generationConfig: { maxOutputTokens: 8192, temperature: 0.2 } }),
-      signal: AbortSignal.timeout(90000),
-    }).catch(() => null);
-    if (!r) { last = `timeout ${model}`; continue; }
-    const data = await r.json().catch(() => null);
-    if ([404, 429, 500, 503].includes(r.status)) { last = `${r.status} ${model}`; continue; }
-    if (!r.ok) throw new Error(`Gemini ${r.status}: ${JSON.stringify(data?.error?.message || "").slice(0, 200)}`);
-    const text = (data?.candidates?.[0]?.content?.parts || []).map((p: { text?: string; thought?: boolean }) => (p.thought ? "" : p.text || "")).join("");
-    if (text) return { text, model };
-    last = `boş cavab ${model}`;
+  const errs: string[] = [];
+  const deadline = Date.now() + 200000;
+  for (const grounded of [true, false]) {
+    for (const model of MODELS) {
+      if (Date.now() > deadline) break;
+      const { status, text, msg } = await callGemini(model, prompt, grounded);
+      if (text && /\[[\s\S]*\]/.test(text)) return { text, model: grounded ? model : `${model} (axtarışsız)` };
+      errs.push(`${model}${grounded ? "" : "/axtarışsız"}: ${status || "vaxt bitdi"}${msg ? " " + msg : text ? " JSON yoxdur" : ""}`);
+      if (status === 401 || status === 403) throw new Error(`Gemini açarı qəbul olunmadı (${status})`);
+    }
   }
-  throw new Error(`Gemini cavab vermədi (${last})`);
+  throw new Error(`Gemini cavab vermədi: ${errs.join("; ")}`);
 }
 
 /** Gündəlik addım: yeni fürsətləri tapır, keçənləri arxivləyir. */
