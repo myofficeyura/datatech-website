@@ -1,0 +1,92 @@
+"use client";
+// Admin: Fürsətlər. AI hər gecə tapır; burada əl ilə əlavə etmək, düzəltmək, gizlətmək və axtarışı indi işə salmaq olur.
+import { useEffect, useState } from "react";
+import { fb } from "@/lib/firebase";
+
+type Opp = { id: string; title: string; org: string; type: string; deadline: string; link: string; desc: string; place: string; online: boolean; status: string; source: string; createdAt: number };
+const TYPES = ["yarış", "hakaton", "təlim", "təcrübə", "könüllülük", "təqaüd", "tədbir"];
+const ST: Record<string, string> = { live: "Saytda", hidden: "Gizli", expired: "Arxiv (vaxtı keçib)", pending: "Gözləyir" };
+const EMPTY = { title: "", org: "", type: "yarış", deadline: "", link: "", desc: "", place: "", online: false };
+
+async function api(body?: unknown) {
+  const token = await fb()?.auth.currentUser?.getIdToken().catch(() => "");
+  const r = await fetch("/api/auto/opps", { method: body ? "POST" : "GET", headers: { authorization: `Bearer ${token || ""}`, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
+  return r.json().catch(() => ({ ok: false, error: String(r.status) }));
+}
+
+export function OppsTab() {
+  const [items, setItems] = useState<Opp[] | null>(null);
+  const [f, setF] = useState<typeof EMPTY>(EMPTY);
+  const [edit, setEdit] = useState<string | null>(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [view, setView] = useState("live");
+  const load = () => api().then((j) => { if (j.ok) setItems(j.items); else { setItems([]); setMsg(j.error || "Yüklənmədi"); } });
+  useEffect(() => { load(); }, []);
+
+  const save = async () => {
+    setBusy(true);
+    const j = await api(edit ? { action: "update", id: edit, item: f } : { action: "add", item: f });
+    setBusy(false);
+    if (!j.ok) { setMsg(j.error || "Alınmadı"); return; }
+    setMsg(edit ? "Yeniləndi." : "Əlavə olundu, saytda görünür (10 dəqiqəyə qədər)."); setF(EMPTY); setEdit(null); load();
+  };
+  const status = async (id: string, s: string) => { await api({ action: "status", id, status: s }); load(); };
+  const run = async () => {
+    setBusy(true); setMsg("AI axtarır, 1-2 dəqiqə çəkə bilər…");
+    const j = await api({ action: "run" }); setBusy(false);
+    if (!j.ok) { setMsg("Xəta: " + (j.error || "")); return; }
+    const r = j.result || {};
+    setMsg(r.skipped ? `AI işləmədi: ${r.skipped}` : `Tapıldı: ${r.found}, yeni əlavə: ${r.added}, təkrar: ${r.dup}, link açılmadığı/tarixi keçdiyi üçün atıldı: ${r.rejected}, arxivə: ${r.expired}`);
+    load();
+  };
+
+  const list = (items || []).filter((o) => view === "all" || o.status === view);
+  const n = (s: string) => (items || []).filter((o) => o.status === s).length;
+  return (
+    <div className="stack">
+      <section className="panel box a-card">
+        <h3>Fürsətlər<span style={{ display: "flex", gap: 8 }}><a className="btn sec sm" href="/imkanlar" target="_blank">Səhifəyə bax</a><button className="btn sm" type="button" disabled={busy} onClick={run}>AI ilə indi axtar</button></span></h3>
+        <p className="note">AI (Gemini + Google Search) hər gecə 00:00-da Azərbaycandakı açıq yarış, hakaton, təlim, təcrübə, könüllülük və təqaüdləri tapır. Hər linki açıb yoxlayır, açılmayanları atır. Qeydiyyatı bitənlər saytdan avtomatik çıxır, amma silinmir, arxivdə qalır. Səhv tapıntını &quot;Gizlət&quot; ilə yığışdır.</p>
+        {msg && <div className="banner" onClick={() => setMsg("")}>{msg}</div>}
+      </section>
+
+      <section className="panel box a-card"><h3>{edit ? "Düzəliş" : "Əl ilə əlavə et"}</h3>
+        <div className="si-form" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(220px,1fr))", gap: 10 }}>
+          <input className="input" placeholder="Ad *" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+          <input className="input" placeholder="Təşkilatçı" value={f.org} onChange={(e) => setF({ ...f, org: e.target.value })} />
+          <select className="input" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+          <label className="note" style={{ display: "flex", flexDirection: "column", gap: 4 }}>Son qeydiyyat tarixi<input className="input" type="date" value={f.deadline} onChange={(e) => setF({ ...f, deadline: e.target.value })} /></label>
+          <input className="input" placeholder="Qeydiyyat linki (https://…) *" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} />
+          <input className="input" placeholder="Yer: Bakı / onlayn" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
+        </div>
+        <textarea className="input" rows={2} placeholder="Qısa təsvir: nədir, kimlər üçün" value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} style={{ marginTop: 10, width: "100%" }} />
+        <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+          <button className="btn" type="button" disabled={busy || !f.title.trim() || !f.link.trim()} onClick={save}>{edit ? "Yadda saxla" : "Əlavə et"}</button>
+          {edit && <button className="btn sec" type="button" onClick={() => { setEdit(null); setF(EMPTY); }}>Ləğv et</button>}
+        </div>
+      </section>
+
+      <section className="panel box a-card">
+        <div className="seg" style={{ marginBottom: 12, alignSelf: "flex-start" }}>
+          {[["live", `Saytda (${n("live")})`], ["hidden", `Gizli (${n("hidden")})`], ["expired", `Arxiv (${n("expired")})`], ["all", "Hamısı"]].map(([k, v]) =>
+            <button key={k} type="button" className={view === k ? "on" : ""} onClick={() => setView(k)}>{v}</button>)}
+        </div>
+        {!items ? <p className="note">Yüklənir…</p> : !list.length ? <p className="note">Boşdur.</p> : (
+          <div className="tablewrap"><table className="table"><thead><tr><th>Ad</th><th>Növ</th><th>Son tarix</th><th>Mənbə</th><th>Vəziyyət</th><th></th></tr></thead>
+            <tbody>{list.map((o) => (
+              <tr key={o.id}>
+                <td><a href={o.link} target="_blank" rel="noreferrer"><b>{o.title}</b></a><br /><span className="note">{o.org}{o.place ? ` · ${o.place}` : ""}</span></td>
+                <td>{o.type}</td><td>{o.deadline || "—"}</td><td>{o.source === "ai" ? "AI" : "Admin"}</td><td>{ST[o.status] || o.status}</td>
+                <td style={{ whiteSpace: "nowrap" }}>
+                  <button className="btn sec sm" type="button" onClick={() => { setEdit(o.id); setF({ title: o.title, org: o.org, type: o.type, deadline: o.deadline, link: o.link, desc: o.desc, place: o.place, online: o.online }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Düzəlt</button>{" "}
+                  {o.status === "live" && <button className="btn sec sm" type="button" onClick={() => status(o.id, "hidden")}>Gizlət</button>}
+                  {o.status === "hidden" && <button className="btn sec sm" type="button" onClick={() => status(o.id, "live")}>Saytda göstər</button>}
+                </td>
+              </tr>
+            ))}</tbody></table></div>
+        )}
+      </section>
+    </div>
+  );
+}

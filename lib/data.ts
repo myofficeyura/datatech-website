@@ -149,6 +149,7 @@ export const NAV = {
     { href: "/", key: "home", icon: "home" },
     { href: "/haqqimizda", key: "about", icon: "info" },
     { href: "/tedbirler", key: "events", icon: "cal" },
+    { href: "/imkanlar", key: "opps", icon: "bolt" },
     { href: "/komanda", key: "team", icon: "people" },
     { href: "/mentorlar", key: "mentors", icon: "user" },
     { href: "/resurslar", key: "resources", icon: "book" },

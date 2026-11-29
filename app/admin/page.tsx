@@ -10,9 +10,10 @@ import { useToast } from "@/components/Shell";
 import { AnalyticsTab, MembersTab } from "@/components/AdminAnalytics";
 import { ScoreTab } from "@/components/AdminScore";
 import { AutoTab } from "@/components/AdminAuto";
+import { OppsTab } from "@/components/AdminOpps";
 
 const TABS = [
-  ["auto", "İcmal"], ["analytics", "Sayt analitikası"], ["score", "Reytinq"], ["members", "Üzvlər"], ["qr", "QR izləmə"], ["applications", "Müraciətlər"], ["registrations", "Qeydiyyatlar"], ["points", "Xal və nişan"],
+  ["auto", "İcmal"], ["opps", "Fürsətlər"], ["analytics", "Sayt analitikası"], ["score", "Reytinq"], ["members", "Üzvlər"], ["qr", "QR izləmə"], ["applications", "Müraciətlər"], ["registrations", "Qeydiyyatlar"], ["points", "Xal və nişan"],
   ["certs", "Sertifikat"], ["projects", "Layihələr"], ["careers", "Karyera elanı"], ["feedback", "Rəylər"],
   ["messages", "Mesajlar"], ["bookings", "Mentor görüşləri"],
 ] as const;
@@ -226,6 +227,7 @@ function Admin() {
     <>
       <div className="adm-tabs">{TABS.map(([k, v]) => <button key={k} type="button" className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{v}</button>)}</div>
       {tab === "auto" && <AutoTab />}
+      {tab === "opps" && <OppsTab />}
       {tab === "analytics" && <AnalyticsTab />}
       {tab === "score" && <ScoreTab />}
       {tab === "members" && <MembersTab />}

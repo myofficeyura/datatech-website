@@ -13,7 +13,7 @@ const ToastCtx = createContext<(m: string) => void>(() => {});
 export const useToast = () => useContext(ToastCtx);
 
 // Yığılmış menyuda görünən vacib bölmələr.
-const MINI = ["/", "/tedbirler", "/komanda", "/mentorlar", "/reytinq", "/elaqe"];
+const MINI = ["/", "/tedbirler", "/imkanlar", "/komanda", "/mentorlar", "/reytinq", "/elaqe"];
 
 function initials(n?: string) { return (n || "?").split(" ").map((s) => s[0]).join("").slice(0, 2).toUpperCase(); }
 
@@ -105,14 +105,14 @@ export function Shell({ children }: { children: ReactNode }) {
       <main><div className="wrap">{children}</div></main>
 
       <nav className="bottom" aria-label="Alt naviqasiya">
-        {[NAV.main[0], NAV.main[2], NAV.main[3], { href: "/kabinet", key: "cabinet", icon: "user" }].map((n) => (
+        {[NAV.main[0], NAV.main[2], NAV.main[4], { href: "/kabinet", key: "cabinet", icon: "user" }].map((n) => (
           <Link key={n.href} href={n.href} className={on(n.href) ? "on" : ""}><Icon name={n.icon} /><span>{t((n.key === "home" ? "home_s" : n.key) as DictKey)}</span></Link>
         ))}
         <button type="button" onClick={() => setSheet((s) => !s)} aria-expanded={sheet} className={sheet ? "on" : ""}><Icon name="more" /><span>{t("more")}</span></button>
       </nav>
       <div className={"sheet" + (sheet ? " open" : "")} aria-hidden={!sheet}>
         <div className="grid">
-          {[NAV.main[1], ...NAV.main.slice(4), ...NAV.more].map((n) => (
+          {[NAV.main[1], NAV.main[3], ...NAV.main.slice(5), ...NAV.more].map((n) => (
             <Link key={n.href} href={n.href} tabIndex={sheet ? 0 : -1}><Icon name={n.icon} /><span>{t(n.key as DictKey)}</span></Link>
           ))}
           {user?.isAdmin && <Link href="/admin" tabIndex={sheet ? 0 : -1}><Icon name="settings" /><span>{t("admin")}</span></Link>}

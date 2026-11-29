@@ -3,6 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { baku } from "@/lib/auto";
 import { db } from "./admin";
 import { aiReady, analyseChat } from "./ai";
+import { refreshOpps } from "./opps";
 import { rebuildChatScore } from "./rebuild";
 import { rollupSite } from "./site";
 import { fetchInstagram, fetchTiktok, socialError } from "./social";
@@ -26,6 +27,8 @@ export async function runDaily(by: string) {
     await step("ai_whatsapp", () => analyseChat("whatsapp", 7, by));
     await step("ai_discord", () => analyseChat("discord", 7, by));
   } else results.ai = { skipped: "GEMINI_API_KEY yoxdur" };
+  // Fürsətlər: keçənləri arxivləyir, AI yenilərini tapır (AI yoxdursa yalnız arxivləmə).
+  await step("opportunities", () => refreshOpps(by));
   // Bot uzun müddət susubsa xəbərdarlıq.
   const wa = (await db().doc("auto_status/whatsapp").get()).data();
   const hb = wa?.heartbeatAt?.toMillis?.();
