@@ -11,7 +11,7 @@ export const OPP_TYPES = ["yarış", "hakaton", "təlim", "təcrübə", "könül
 export type OppType = (typeof OPP_TYPES)[number];
 export type Opp = {
   id: string; title: string; org: string; type: OppType; deadline: string; link: string; desc: string;
-  place: string; online: boolean; status: "live" | "pending" | "hidden" | "expired"; source: "ai" | "admin";
+  place: string; online: boolean; image?: string; status: "live" | "pending" | "hidden" | "expired"; source: "ai" | "admin";
 };
 
 const MODELS = [...new Set([process.env.GEMINI_SEARCH_MODEL, "gemini-flash-latest", "gemini-3.8-flash", "gemini-flash-lite-latest", "gemini-2.5-flash"].filter(Boolean) as string[])];
@@ -29,17 +29,49 @@ export function clean(x: Record<string, unknown>): Omit<Opp, "id" | "status" | "
   const deadline = isDay(String(x.deadline || "")) ? String(x.deadline) : "";
   const title = String(x.title || "").trim().slice(0, 160); if (!title) return null;
   return { title, org: String(x.org || "").trim().slice(0, 100), type, deadline, link, desc: String(x.desc || "").trim().slice(0, 500),
-    place: String(x.place || "").trim().slice(0, 80), online: Boolean(x.online) };
+    place: String(x.place || "").trim().slice(0, 80), online: Boolean(x.online),
+    ...(x.image !== undefined ? { image: /^https:\/\/\S+$/.test(String(x.image).trim()) ? String(x.image).trim().slice(0, 500) : "" } : {}) };
 }
 
-/** Linkin həqiqətən açıldığını yoxlayır və yönləndirmədən sonrakı son ünvanı qaytarır (uydurma linkləri kəsir). */
-async function verify(link: string): Promise<string | null> {
+/** Səhifədən og:image / twitter:image şəklini çıxarır (nisbi ünvanları tam edir). */
+function imageFrom(html: string, base: string): string {
+  const h = html.slice(0, 300_000);
+  const m = h.match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image(?::src)?)["'][^>]*content=["']([^"']+)["']/i)
+    || h.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image(?::src)?)["']/i)
+    || h.match(/<link[^>]+rel=["']image_src["'][^>]*href=["']([^"']+)["']/i);
+  if (!m) return "";
   try {
-    const r = await fetch(link, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (compatible; DataTech-Opps/1.0)" }, signal: AbortSignal.timeout(8000) });
+    const u = new URL(m[1].replace(/&amp;/g, "&").trim(), base).toString().replace(/^http:\/\//, "https://");
+    return /^https:\/\/\S+$/.test(u) && u.length < 500 ? u : "";
+  } catch { return ""; }
+}
+
+/** Linkin həqiqətən açıldığını yoxlayır, son ünvanı və səhifənin şəklini qaytarır (uydurma linkləri kəsir). */
+async function verify(link: string): Promise<{ url: string; image: string } | null> {
+  try {
+    const r = await fetch(link, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (compatible; DataTech-Opps/1.0)", accept: "text/html,*/*" }, signal: AbortSignal.timeout(9000) });
     if (r.status === 404 || r.status === 410 || r.status >= 500) return null;
     const final = r.url && r.url.startsWith("https://") ? r.url : link;
-    return /vertexaisearch\.cloud\.google\.com/.test(final) ? null : final;
+    if (/vertexaisearch\.cloud\.google\.com/.test(final)) return null;
+    const html = r.ok && (r.headers.get("content-type") || "").includes("html") ? await r.text().catch(() => "") : "";
+    return { url: final, image: imageFrom(html, final) };
   } catch { return null; }
+}
+
+/** Bir linkin səhifəsindəki şəkil (admin əl ilə əlavə edəndə). */
+export async function pageImage(link: string) { return (await verify(link))?.image || ""; }
+
+/** Şəkli olmayan açıq fürsətlərə şəkil tapır (bir dəfə yoxlanır; tapılmasa boş qalır). */
+export async function fillImages(limit = 40) {
+  const s = await db().collection(COL).where("status", "==", "live").get();
+  const todo = s.docs.filter((x) => x.data().image === undefined).slice(0, limit);
+  let found = 0;
+  await Promise.all(todo.map(async (doc) => {
+    const v = await verify(String(doc.data().link || ""));
+    const image = v?.image || ""; if (image) found++;
+    await doc.ref.update({ image });
+  }));
+  return { checked: todo.length, found };
 }
 
 async function callGemini(model: string, prompt: string, grounded: boolean) {
@@ -91,7 +123,8 @@ export async function refreshOpps(by = "cron") {
     const x = doc.data();
     if (x.deadline && x.deadline < day) { await doc.ref.update({ status: "expired", expiredAt: FieldValue.serverTimestamp() }); expired++; }
   }
-  if (!aiReady()) return { expired, skipped: "GEMINI_API_KEY yoxdur" };
+  const images = await fillImages().catch(() => ({ checked: 0, found: 0 }));
+  if (!aiReady()) return { expired, images, skipped: "GEMINI_API_KEY yoxdur" };
 
   // 2) AI axtarışı: hər növ üçün ayrıca axtarış (paralel), çünki bir böyük sorğu çox vaxt az və ya boş qaytarır.
   const known = new Set((await d.collection(COL).select().get()).docs.map((x) => x.id));
@@ -129,15 +162,16 @@ Mətnlər Azərbaycan dilində. Cavabın sonunda bu formatda JSON massivi ver:
   // Linkləri paralel yoxlayırıq ki, gecə işi vaxta sığsın.
   const finals = await Promise.all(cands.map((c) => verify(c.link)));
   for (let i = 0; i < cands.length; i++) {
-    const c = cands[i], final = finals[i];
-    if (!final) { rejected++; continue; }
+    const c = cands[i], v = finals[i];
+    if (!v) { rejected++; continue; }
+    const final = v.url;
     const id = oppId(final); if (known.has(id)) { dup++; continue; }
     known.add(id);
-    await d.collection(COL).doc(id).set({ ...c, link: final, status: "live", source: "ai", model, by, createdAt: FieldValue.serverTimestamp() });
+    await d.collection(COL).doc(id).set({ ...c, link: final, image: v.image, status: "live", source: "ai", model, by, createdAt: FieldValue.serverTimestamp() });
     added++;
   }
   if (added) await d.collection("auto_log").add({ at: FieldValue.serverTimestamp(), src: "ai", type: "opps", text: `Fürsətlər: ${added} yeni tapıldı` });
-  return { model, found: list.length, added, dup, rejected, expired, notes };
+  return { model, found: list.length, added, dup, rejected, expired, images, notes };
 }
 
 /** Saytda göstəriləcək açıq fürsətlər. */
@@ -148,6 +182,6 @@ export async function publicOpps() {
     .filter((o) => !o.deadline || o.deadline >= day)
     // Tarixsiz AI tapıntıları 45 gündən sonra göstərilmir.
     .filter((o) => o.deadline || o.source === "admin" || !o.createdAt || Date.now() - o.createdAt.toMillis() < 45 * 864e5)
-    .map(({ id, title, org, type, deadline, link, desc, place, online, source }) => ({ id, title, org, type, deadline, link, desc, place, online, source }));
+    .map(({ id, title, org, type, deadline, link, desc, place, online, image, source }) => ({ id, title, org, type, deadline, link, desc, place, online, image: image || "", source }));
   return items.sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"));
 }

@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { fb } from "@/lib/firebase";
 
-type Opp = { id: string; title: string; org: string; type: string; deadline: string; link: string; desc: string; place: string; online: boolean; status: string; source: string; createdAt: number };
+type Opp = { id: string; title: string; org: string; type: string; deadline: string; link: string; desc: string; place: string; online: boolean; image?: string; status: string; source: string; createdAt: number };
 const TYPES = ["yarış", "hakaton", "təlim", "təcrübə", "könüllülük", "təqaüd", "tədbir"];
 const ST: Record<string, string> = { live: "Saytda", hidden: "Gizli", expired: "Arxiv (vaxtı keçib)", pending: "Gözləyir" };
-const EMPTY = { title: "", org: "", type: "yarış", deadline: "", link: "", desc: "", place: "", online: false };
+const EMPTY = { title: "", org: "", type: "yarış", deadline: "", link: "", desc: "", place: "", online: false, image: "" };
 
 async function api(body?: unknown) {
   const token = await fb()?.auth.currentUser?.getIdToken().catch(() => "");
@@ -29,7 +29,7 @@ export function OppsTab() {
     const j = await api(edit ? { action: "update", id: edit, item: f } : { action: "add", item: f });
     setBusy(false);
     if (!j.ok) { setMsg(j.error || "Alınmadı"); return; }
-    setMsg(edit ? "Yeniləndi." : "Əlavə olundu, saytda görünür (10 dəqiqəyə qədər)."); setF(EMPTY); setEdit(null); load();
+    setMsg(edit ? "Yeniləndi." : "Əlavə olundu, saytda görünür (1 dəqiqəyə qədər)."); setF(EMPTY); setEdit(null); load();
   };
   const status = async (id: string, s: string) => { await api({ action: "status", id, status: s }); load(); };
   const run = async () => {
@@ -41,12 +41,18 @@ export function OppsTab() {
     load();
   };
 
+  const images = async () => {
+    setBusy(true); setMsg("Şəkillər axtarılır…");
+    const j = await api({ action: "images" }); setBusy(false);
+    setMsg(j.ok ? `${j.result.checked} fürsət yoxlandı, ${j.result.found} şəkil tapıldı. Şəkli olmayanlarda növünə uyğun rəngli fon görünür.` : "Xəta: " + (j.error || "")); load();
+  };
+
   const list = (items || []).filter((o) => view === "all" || o.status === view);
   const n = (s: string) => (items || []).filter((o) => o.status === s).length;
   return (
     <div className="stack">
       <section className="panel box a-card">
-        <h3>Fürsətlər<span style={{ display: "flex", gap: 8 }}><a className="btn sec sm" href="/imkanlar" target="_blank">Səhifəyə bax</a><button className="btn sm" type="button" disabled={busy} onClick={run}>AI ilə indi axtar</button></span></h3>
+        <h3>Fürsətlər<span style={{ display: "flex", gap: 8 }}><a className="btn sec sm" href="/imkanlar" target="_blank">Səhifəyə bax</a><button className="btn sec sm" type="button" disabled={busy} onClick={images}>Şəkilləri tap</button><button className="btn sm" type="button" disabled={busy} onClick={run}>AI ilə indi axtar</button></span></h3>
         <p className="note">AI (Gemini + Google Search) hər gecə 00:00-da Azərbaycandakı açıq yarış, hakaton, təlim, təcrübə, könüllülük və təqaüdləri tapır. Hər linki açıb yoxlayır, açılmayanları atır. Qeydiyyatı bitənlər saytdan avtomatik çıxır, amma silinmir, arxivdə qalır. Səhv tapıntını &quot;Gizlət&quot; ilə yığışdır.</p>
         {msg && <div className="banner" onClick={() => setMsg("")}>{msg}</div>}
       </section>
@@ -58,6 +64,7 @@ export function OppsTab() {
           <select className="input" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
           <label className="note" style={{ display: "flex", flexDirection: "column", gap: 4 }}>Son qeydiyyat tarixi<input className="input" type="date" value={f.deadline} onChange={(e) => setF({ ...f, deadline: e.target.value })} /></label>
           <input className="input" placeholder="Qeydiyyat linki (https://…) *" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} />
+          <input className="input" placeholder="Şəkil linki (boş qalsa, səhifədən özü tapır)" value={f.image} onChange={(e) => setF({ ...f, image: e.target.value })} />
           <input className="input" placeholder="Yer: Bakı / onlayn" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
         </div>
         <textarea className="input" rows={2} placeholder="Qısa təsvir: nədir, kimlər üçün" value={f.desc} onChange={(e) => setF({ ...f, desc: e.target.value })} style={{ marginTop: 10, width: "100%" }} />
@@ -79,7 +86,7 @@ export function OppsTab() {
                 <td><a href={o.link} target="_blank" rel="noreferrer"><b>{o.title}</b></a><br /><span className="note">{o.org}{o.place ? ` · ${o.place}` : ""}</span></td>
                 <td>{o.type}</td><td>{o.deadline || "—"}</td><td>{o.source === "ai" ? "AI" : "Admin"}</td><td>{ST[o.status] || o.status}</td>
                 <td style={{ whiteSpace: "nowrap" }}>
-                  <button className="btn sec sm" type="button" onClick={() => { setEdit(o.id); setF({ title: o.title, org: o.org, type: o.type, deadline: o.deadline, link: o.link, desc: o.desc, place: o.place, online: o.online }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Düzəlt</button>{" "}
+                  <button className="btn sec sm" type="button" onClick={() => { setEdit(o.id); setF({ title: o.title, org: o.org, type: o.type, deadline: o.deadline, link: o.link, desc: o.desc, place: o.place, online: o.online, image: o.image || "" }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Düzəlt</button>{" "}
                   {o.status === "live" && <button className="btn sec sm" type="button" onClick={() => status(o.id, "hidden")}>Gizlət</button>}
                   {o.status === "hidden" && <button className="btn sec sm" type="button" onClick={() => status(o.id, "live")}>Saytda göstər</button>}
                 </td>

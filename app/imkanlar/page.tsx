@@ -4,7 +4,9 @@ import { useLang } from "@/lib/i18n";
 import { PageHead } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 
-type Opp = { id: string; title: string; org: string; type: string; deadline: string; link: string; desc: string; place: string; online: boolean; source: string };
+const TKEY: Record<string, string> = { "yarış": "c", hakaton: "h", "təlim": "t", "təcrübə": "i", "könüllülük": "v", "təqaüd": "s", "tədbir": "e" };
+const TICON: Record<string, string> = { "yarış": "trophy", hakaton: "code", "təlim": "book", "təcrübə": "brief", "könüllülük": "hand", "təqaüd": "star", "tədbir": "cal" };
+type Opp = { id: string; title: string; org: string; type: string; deadline: string; link: string; desc: string; place: string; online: boolean; image?: string; source: string };
 
 const TYPES: [string, string, string][] = [
   ["", "Hamısı", "All"], ["yarış", "Yarışlar", "Competitions"], ["hakaton", "Hakatonlar", "Hackathons"], ["təlim", "Təlimlər", "Trainings"],
@@ -50,6 +52,10 @@ export default function Opportunities() {
           const left = daysLeft(o.deadline);
           return (
             <article key={o.id} className="panel opp">
+              <a className={"opp-img t-" + (TKEY[o.type] || "x")} href={o.link} target="_blank" rel="noopener noreferrer" aria-hidden tabIndex={-1}>
+                <span className="opp-ph"><Icon name={(TICON[o.type] || "bolt") as "bolt"} size={34} /><b>{o.org || ONE[o.type]?.[az ? 0 : 1] || o.type}</b></span>
+                {o.image && <img src={o.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.remove(); }} />}
+              </a>
               <div className="opp-top">
                 <span className="tag">{ONE[o.type]?.[az ? 0 : 1] || o.type}</span>
                 {left != null && <span className={"opp-left" + (left <= 3 ? " hot" : "")}>{left <= 0 ? (az ? "Bu gün son gün" : "Last day today") : az ? `${left} gün qalıb` : `${left} days left`}</span>}

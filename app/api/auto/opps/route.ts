@@ -1,7 +1,7 @@
 // Admin: fürsətləri idarə etmək (siyahı, əl ilə əlavə, düzəliş, gizlətmə, AI axtarışını indi işə salmaq).
 import { FieldValue } from "firebase-admin/firestore";
 import { db, fail, requireAdmin } from "@/lib/server/admin";
-import { clean, oppId, refreshOpps } from "@/lib/server/opps";
+import { clean, oppId, refreshOpps, pageImage, fillImages } from "@/lib/server/opps";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -25,9 +25,11 @@ export async function POST(req: Request) {
     if (b.action === "add" || b.action === "update") {
       const c = clean(b.item || {}); if (!c) return Response.json({ ok: false, error: "Ad və https ilə başlayan link lazımdır" }, { status: 400 });
       const id = b.action === "update" && b.id ? String(b.id) : oppId(c.link);
+      if (!c.image) c.image = await pageImage(c.link);
       await col.doc(id).set({ ...c, ...(b.action === "add" ? { status: "live", source: "admin", by, createdAt: FieldValue.serverTimestamp() } : { editedBy: by, editedAt: FieldValue.serverTimestamp() }) }, { merge: true });
       return Response.json({ ok: true, id });
     }
+    if (b.action === "images") return Response.json({ ok: true, result: await fillImages(60) });
     if (b.action === "status" && b.id && ["live", "hidden"].includes(b.status)) {
       await col.doc(String(b.id)).update({ status: b.status, statusBy: by, statusAt: FieldValue.serverTimestamp() });
       return Response.json({ ok: true });
