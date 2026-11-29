@@ -47,6 +47,10 @@ export const TEAM: Member[] = [
   { id: "zehra", name: "Zəhra Ağayeva", photo: "/img/team/zehra.webp", linkedin: "https://www.linkedin.com/in/zahra-aghayeva-2944792a9",
     role: l("Ümumi təşkilatçı", "General organiser"),
     bio: l("Ümumi dəstək və yeni üzvlərin cəlbi.", "General support and recruiting new members.") },
+  { id: "yusif-r", name: "Yusif Rüstəmli", photo: "/img/team/yusif-r.webp", linkedin: "https://www.linkedin.com/in/yusif-rustamli-3769b3387",
+    role: l("AI üzrə mütəxəssis", "AI specialist"),
+    bio: l("İcmada süni intellekt istiqamətinə cavabdehdir.",
+           "Leads the community's AI track.") },
 ];
 
 export const PARTNERS = [
