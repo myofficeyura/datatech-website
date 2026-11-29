@@ -54,8 +54,8 @@ export function OppsTab() {
   return (
     <div className="stack">
       <section className="panel box a-card">
-        <h3>Fürsətlər<span style={{ display: "flex", gap: 8 }}><a className="btn sec sm" href="/imkanlar" target="_blank">Səhifəyə bax</a><button className="btn sec sm" type="button" disabled={busy} onClick={recheck}>Saytdakıları yoxla</button><button className="btn sm" type="button" disabled={busy} onClick={run}>AI ilə indi axtar</button></span></h3>
-        <p className="note">Avtomatik işləyir: hər gün 06:00-da AI (Gemini + Google Search) yeni yarış, hakaton, təlim, təcrübə, könüllülük və təqaüdləri tapır. Hər linki açır və AI səhifənin özünü oxuyub yoxlayır: fake, köhnə, qeydiyyatı bağlanmış və ya sold out olanlar düşmür. Hər gün 18:00-da saytdakılar yenidən yoxlanır. Qeydiyyatı bitənlər saytdan avtomatik çıxır, amma silinmir, arxivdə qalır. Səhv tapıntını &quot;Gizlət&quot; ilə yığışdır.</p>
+        <h3>Fürsətlər<span style={{ display: "flex", gap: 8 }}><a className="btn sec sm" href="/imkanlar" target="_blank">Səhifəyə bax</a></span></h3>
+        <p className="note">Fürsətləri əl ilə əlavə et. Şəkil linki boş qalsa, səhifədən özü götürülür. Son tarixi keçənlər saytdan avtomatik çıxır, amma silinmir, arxivdə qalır. Lazımsızı &quot;Gizlət&quot; ilə yığışdır. (AI axtarışı dayandırılıb; onun köhnə tapıntıları saytda göstərilmir.)</p>
         {msg && <div className="banner" onClick={() => setMsg("")}>{msg}</div>}
       </section>
 

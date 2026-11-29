@@ -37,7 +37,7 @@ export default function Opportunities() {
   return (
     <>
       <PageHead eyebrow={az ? "Fürsətlər" : "Opportunities"} title={az ? "Yarışlar, hakatonlar, təcrübə proqramları" : "Competitions, hackathons, internships"}
-        lead={az ? "Tələbələr üçün qeydiyyatı açıq fürsətlər. AI hər gün yenilərini tapır, qeydiyyatı bitənlər avtomatik yığışdırılır." : "Open opportunities for students. AI finds new ones every day; closed ones are removed automatically."} />
+        lead={az ? "Tələbələr üçün qeydiyyatı açıq fürsətlər. Qeydiyyatı bitənlər avtomatik yığışdırılır." : "Open opportunities for students. Closed ones are removed automatically."} />
       <div className="opp-filters" role="tablist">
         {TYPES.filter(([k]) => !k || counts.get(k)).map(([k, a, e]) => (
           <button key={k} type="button" role="tab" aria-selected={type === k} className={type === k ? "on" : ""} onClick={() => setType(k)}>
@@ -46,7 +46,7 @@ export default function Opportunities() {
         ))}
       </div>
       {items === null && <div className="empty">{az ? "Yüklənir…" : "Loading…"}</div>}
-      {items?.length === 0 && <div className="panel empty"><Icon name="bolt" /><b>{az ? "Hazırda açıq fürsət yoxdur" : "No open opportunities right now"}</b><p>{az ? "AI hər gün axtarır. Tezliklə burada olacaq." : "AI searches every day. Check back soon."}</p></div>}
+      {items?.length === 0 && <div className="panel empty"><Icon name="bolt" /><b>{az ? "Hazırda açıq fürsət yoxdur" : "No open opportunities right now"}</b><p>{az ? "Tezliklə burada olacaq." : "Check back soon."}</p></div>}
       <div className="opp-grid">
         {list.map((o) => {
           const left = daysLeft(o.deadline);
