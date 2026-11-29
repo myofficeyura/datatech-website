@@ -55,15 +55,25 @@ async function callGemini(model: string, prompt: string, grounded: boolean) {
   return { status: r.status, text, msg: String(data?.error?.message || "").slice(0, 80) };
 }
 
+/** AI cavabından fürsət obyektlərini çıxarır (JSON massivi, kod bloku və ya ayrı obyektlər). */
+function parseItems(text: string): Record<string, unknown>[] {
+  const t = text.replace(/```(?:json)?/g, "");
+  const s = t.indexOf("[{"), e = t.lastIndexOf("}]");
+  if (s >= 0 && e > s) { try { const v = JSON.parse(t.slice(s, e + 2)); if (Array.isArray(v)) return v; } catch { /* aşağıda tək-tək */ } }
+  const out: Record<string, unknown>[] = [];
+  for (const m of t.match(/\{[^{}]*"link"[^{}]*\}/g) || []) { try { out.push(JSON.parse(m)); } catch { /* keç */ } }
+  return out;
+}
+
 // Hər modeli sınayır; hamısı alınmasa, bütün səhvləri göstərir (yalnız sonuncunu yox).
 async function searchGemini(prompt: string): Promise<{ text: string; model: string }> {
   const errs: string[] = [];
-  const deadline = Date.now() + 200000;
+  const deadline = Date.now() + 170000;
   for (const grounded of [true, false]) {
     for (const model of MODELS) {
       if (Date.now() > deadline) break;
       const { status, text, msg } = await callGemini(model, prompt, grounded);
-      if (text && /\[[\s\S]*\]/.test(text)) return { text, model: grounded ? model : `${model} (axtarışsız)` };
+      if (text && parseItems(text).length) return { text, model: grounded ? model : `${model} (axtarışsız)` };
       errs.push(`${model}${grounded ? "" : "/axtarışsız"}: ${status || "vaxt bitdi"}${msg ? " " + msg : text ? " JSON yoxdur" : ""}`);
       if (status === 401 || status === 403) throw new Error(`Gemini açarı qəbul olunmadı (${status})`);
     }
@@ -83,25 +93,33 @@ export async function refreshOpps(by = "cron") {
   }
   if (!aiReady()) return { expired, skipped: "GEMINI_API_KEY yoxdur" };
 
-  // 2) AI axtarışı.
+  // 2) AI axtarışı: hər növ üçün ayrıca axtarış (paralel), çünki bir böyük sorğu çox vaxt az və ya boş qaytarır.
   const known = new Set((await d.collection(COL).select().get()).docs.map((x) => x.id));
-  const prompt = `Bu gün ${day}. Sən Bakı Mühəndislik Universitetinin (BMU) AI və Data Science tələbə icması DataTech üçün fürsət axtarırsan.
-Google Search ilə hazırda QEYDİYYATI AÇIQ olan, Azərbaycanda tələbələrin qatıla biləcəyi fürsətləri tap:
-- Azərbaycanda keçirilən (Bakı və digər şəhərlər) və ya Azərbaycan tələbələrinə açıq onlayn olanlar
-- Növlər: yarış, hakaton, təlim (bootcamp, kurs, akademiya), təcrübə (internship, staj), könüllülük, təqaüd, tədbir (konfrans, meetup)
-- Üstünlük: data, süni intellekt, proqramlaşdırma, texnologiya, startap, karyera. Ümumi gənclər proqramları da olar.
-- Mənbələr: şirkət və təşkilatların rəsmi saytları, INNOLAND, IDDA, ADA, PAŞA, Kapital Bank, Azercell, Bakcell, SOCAR, bp, Gənclər Fondu, universitetlər, Devpost, MLH, Kaggle və s.
-QAYDALAR: yalnız real, mövcud səhifələr. Son qeydiyyat tarixi ${day}-dən sonra olmalıdır (bilinmirsə, yalnız proqram yaxın 2 ayda başlayırsa daxil et və deadline boş qoy).
-"link" qeydiyyat formuna və ya rəsmi elan səhifəsinə aparan TAM https linki olsun (axtarış nəticəsi linki yox). Uydurma, təxmin etmə. Əmin deyilsənsə, daxil etmə.
-Ən çox 15 nəticə. Mətnlər Azərbaycan dilində. Cavabda YALNIZ bu JSON massivi olsun, başqa heç nə:
-[{"title":"ad","org":"təşkilatçı","type":"yarış|hakaton|təlim|təcrübə|könüllülük|təqaüd|tədbir","deadline":"YYYY-MM-DD və ya boş","link":"https://...","desc":"1-2 cümlə: nədir, kimlər üçün","place":"Bakı / onlayn / şəhər","online":true|false}]`;
-  const { text, model } = await searchGemini(prompt);
-  const m = text.match(/\[[\s\S]*\]/);
-  let list: Record<string, unknown>[] = [];
-  try { list = m ? JSON.parse(m[0]) : []; } catch { throw new Error("AI cavabı JSON deyil"); }
+  const TOPICS = [
+    "hakatonlar və proqramlaşdırma / data / AI yarışları, olimpiadalar (Azərbaycanda və onlayn: Devpost, MLH, Kaggle, lablab.ai)",
+    "tələbələr üçün təcrübə proqramları, internship, staj, gənc mütəxəssis proqramları (bank, telekom, IT şirkətləri, SOCAR, bp, PAŞA, Kapital Bank, ABB, Azercell, Bakcell)",
+    "təlimlər, bootcamp, akademiyalar, pulsuz kurslar və təqaüdlər (IDDA, ADA, INNOLAND, Gənclər Fondu, universitetlər, xarici təqaüdlər)",
+    "könüllülük proqramları, tech konfranslar, meetup, forum və gənclər tədbirləri (Bakı və Azərbaycan)",
+  ];
+  const prompt = (topic: string) => `Bu gün ${day}. Azərbaycanda (əsasən Bakıda) universitet tələbələri üçün hazırda qeydiyyatı açıq olan və ya yaxın 3 ayda keçiriləcək fürsətləri Google Search ilə axtar.
+Mövzu: ${topic}.
+Azərbaycan tələbələrinin qatıla biləcəyi onlayn beynəlxalq fürsətlər də olar. Data, AI, proqramlaşdırma, texnologiya, startap və karyera önəmlidir, amma ümumi gənclər proqramları da olar.
+Bacardığın qədər çox tap (8-12 nəticə). Hər biri real olsun; link rəsmi elan və ya qeydiyyat səhifəsi olsun. Son tarix bilinmirsə, deadline boş qalsın. Son tarixi ${day}-dən əvvəl olanları yazma.
+Mətnlər Azərbaycan dilində. Cavabın sonunda bu formatda JSON massivi ver:
+[{"title":"ad","org":"təşkilatçı","type":"yarış|hakaton|təlim|təcrübə|könüllülük|təqaüd|tədbir","deadline":"YYYY-MM-DD və ya boş","link":"https://...","desc":"1-2 cümlə","place":"Bakı / onlayn / şəhər","online":true}]`;
+  const runs = await Promise.allSettled(TOPICS.map((t) => searchGemini(prompt(t))));
+  const list: Record<string, unknown>[] = []; const notes: string[] = []; let model = "";
+  for (const r of runs) {
+    if (r.status === "rejected") { notes.push(String(r.reason?.message || r.reason).slice(0, 300)); continue; }
+    model = model || r.value.model;
+    const got = parseItems(r.value.text);
+    if (!got.length) notes.push(`boş cavab (${r.value.model}): ${r.value.text.replace(/\s+/g, " ").slice(0, 200)}`);
+    list.push(...got);
+  }
+  if (!list.length && notes.length === runs.length && runs.every((r) => r.status === "rejected")) throw new Error(notes.join(" | "));
 
   let added = 0, rejected = 0, dup = 0;
-  const cands = list.slice(0, 20).map((raw) => clean(raw)).filter((c): c is NonNullable<ReturnType<typeof clean>> => {
+  const cands = list.slice(0, 60).map((raw) => clean(raw)).filter((c): c is NonNullable<ReturnType<typeof clean>> => {
     if (!c || (c.deadline && c.deadline < day)) { rejected++; return false; }
     if (known.has(oppId(c.link))) { dup++; return false; }
     return true;
@@ -117,7 +135,7 @@ QAYDALAR: yalnız real, mövcud səhifələr. Son qeydiyyat tarixi ${day}-dən s
     added++;
   }
   if (added) await d.collection("auto_log").add({ at: FieldValue.serverTimestamp(), src: "ai", type: "opps", text: `Fürsətlər: ${added} yeni tapıldı` });
-  return { model, found: list.length, added, dup, rejected, expired };
+  return { model, found: list.length, added, dup, rejected, expired, notes };
 }
 
 /** Saytda göstəriləcək açıq fürsətlər. */

@@ -37,7 +37,7 @@ export function OppsTab() {
     const j = await api({ action: "run" }); setBusy(false);
     if (!j.ok) { setMsg("Xəta: " + (j.error || "")); return; }
     const r = j.result || {};
-    setMsg(r.skipped ? `AI işləmədi: ${r.skipped}` : `Tapıldı: ${r.found}, yeni əlavə: ${r.added}, təkrar: ${r.dup}, link açılmadığı/tarixi keçdiyi üçün atıldı: ${r.rejected}, arxivə: ${r.expired}`);
+    setMsg(r.skipped ? `AI işləmədi: ${r.skipped}` : `Tapıldı: ${r.found}, yeni əlavə: ${r.added}, təkrar: ${r.dup}, link açılmadığı/tarixi keçdiyi üçün atıldı: ${r.rejected}, arxivə: ${r.expired}` + (r.notes?.length ? ` · Qeyd: ${r.notes.join(" | ")}` : ""));
     load();
   };
 
