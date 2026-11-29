@@ -1,3 +1,7 @@
 {
-  "crons": [{ "path": "/api/cron/daily", "schedule": "0 20 * * *" }]
+  "crons": [
+    { "path": "/api/cron/daily", "schedule": "0 20 * * *" },
+    { "path": "/api/cron/opps", "schedule": "0 2 * * *" },
+    { "path": "/api/cron/opps-check", "schedule": "0 14 * * *" }
+  ]
 }

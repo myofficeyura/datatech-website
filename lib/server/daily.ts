@@ -3,7 +3,6 @@ import { FieldValue } from "firebase-admin/firestore";
 import { baku } from "@/lib/auto";
 import { db } from "./admin";
 import { aiReady, analyseChat } from "./ai";
-import { refreshOpps } from "./opps";
 import { publishRating } from "./rating";
 import { rebuildChatScore } from "./rebuild";
 import { rollupSite } from "./site";
@@ -31,7 +30,6 @@ export async function runDaily(by: string) {
   // Saytdakı ictimai reytinq (admin paneldəki ilə eyni alqoritm).
   await step("rating", () => publishRating());
   // Fürsətlər: keçənləri arxivləyir, AI yenilərini tapır (AI yoxdursa yalnız arxivləmə).
-  await step("opportunities", () => refreshOpps(by));
   // Bot uzun müddət susubsa xəbərdarlıq.
   const wa = (await db().doc("auto_status/whatsapp").get()).data();
   const hb = wa?.heartbeatAt?.toMillis?.();

@@ -37,14 +37,16 @@ export function OppsTab() {
     const j = await api({ action: "run" }); setBusy(false);
     if (!j.ok) { setMsg("Xəta: " + (j.error || "")); return; }
     const r = j.result || {};
-    setMsg(r.skipped ? `AI işləmədi: ${r.skipped}` : `Tapıldı: ${r.found}, yeni əlavə: ${r.added}, təkrar: ${r.dup}, link açılmadığı/tarixi keçdiyi üçün atıldı: ${r.rejected}, arxivə: ${r.expired}` + (r.notes?.length ? ` · Qeyd: ${r.notes.join(" | ")}` : ""));
+    setMsg(r.skipped ? `AI işləmədi: ${r.skipped}` : `Tapıldı: ${r.found}, yeni əlavə: ${r.added}, təkrar: ${r.dup}, link açılmadığı/tarixi keçdiyi üçün atıldı: ${r.rejected}, arxivə: ${r.expired}` + (r.why?.length ? ` · Atılanlar: ${r.why.join(" | ")}` : "") + (r.notes?.length ? ` · Qeyd: ${r.notes.join(" | ")}` : ""));
     load();
   };
 
-  const images = async () => {
-    setBusy(true); setMsg("Şəkillər axtarılır…");
-    const j = await api({ action: "images" }); setBusy(false);
-    setMsg(j.ok ? `${j.result.checked} fürsət yoxlandı, ${j.result.found} şəkil tapıldı. Şəkli olmayanlarda növünə uyğun rəngli fon görünür.` : "Xəta: " + (j.error || "")); load();
+  const recheck = async () => {
+    setBusy(true); setMsg("AI saytdakı hər fürsətin səhifəsini açıb oxuyur, 1-3 dəqiqə çəkə bilər…");
+    const j = await api({ action: "recheck" }); setBusy(false);
+    if (!j.ok) { setMsg("Xəta: " + (j.error || "")); load(); return; }
+    const r = j.result;
+    setMsg(`${r.checked} fürsət yoxlandı, ${r.removed} arxivə çıxarıldı (silinmədi).` + (r.why?.length ? ` · ${r.why.join(" | ")}` : "")); load();
   };
 
   const list = (items || []).filter((o) => view === "all" || o.status === view);
@@ -52,8 +54,8 @@ export function OppsTab() {
   return (
     <div className="stack">
       <section className="panel box a-card">
-        <h3>Fürsətlər<span style={{ display: "flex", gap: 8 }}><a className="btn sec sm" href="/imkanlar" target="_blank">Səhifəyə bax</a><button className="btn sec sm" type="button" disabled={busy} onClick={images}>Şəkilləri tap</button><button className="btn sm" type="button" disabled={busy} onClick={run}>AI ilə indi axtar</button></span></h3>
-        <p className="note">AI (Gemini + Google Search) hər gecə 00:00-da Azərbaycandakı açıq yarış, hakaton, təlim, təcrübə, könüllülük və təqaüdləri tapır. Hər linki açıb yoxlayır, açılmayanları atır. Qeydiyyatı bitənlər saytdan avtomatik çıxır, amma silinmir, arxivdə qalır. Səhv tapıntını &quot;Gizlət&quot; ilə yığışdır.</p>
+        <h3>Fürsətlər<span style={{ display: "flex", gap: 8 }}><a className="btn sec sm" href="/imkanlar" target="_blank">Səhifəyə bax</a><button className="btn sec sm" type="button" disabled={busy} onClick={recheck}>Saytdakıları yoxla</button><button className="btn sm" type="button" disabled={busy} onClick={run}>AI ilə indi axtar</button></span></h3>
+        <p className="note">Avtomatik işləyir: hər gün 06:00-da AI (Gemini + Google Search) yeni yarış, hakaton, təlim, təcrübə, könüllülük və təqaüdləri tapır. Hər linki açır və AI səhifənin özünü oxuyub yoxlayır: fake, köhnə, qeydiyyatı bağlanmış və ya sold out olanlar düşmür. Hər gün 18:00-da saytdakılar yenidən yoxlanır. Qeydiyyatı bitənlər saytdan avtomatik çıxır, amma silinmir, arxivdə qalır. Səhv tapıntını &quot;Gizlət&quot; ilə yığışdır.</p>
         {msg && <div className="banner" onClick={() => setMsg("")}>{msg}</div>}
       </section>
 

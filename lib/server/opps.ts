@@ -47,15 +47,80 @@ function imageFrom(html: string, base: string): string {
 }
 
 /** Linkin həqiqətən açıldığını yoxlayır, son ünvanı və səhifənin şəklini qaytarır (uydurma linkləri kəsir). */
-async function verify(link: string): Promise<{ url: string; image: string } | null> {
+async function verify(link: string): Promise<{ url: string; image: string; text: string; status: number } | null> {
   try {
     const r = await fetch(link, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 (compatible; DataTech-Opps/1.0)", accept: "text/html,*/*" }, signal: AbortSignal.timeout(9000) });
     if (r.status === 404 || r.status === 410 || r.status >= 500) return null;
     const final = r.url && r.url.startsWith("https://") ? r.url : link;
     if (/vertexaisearch\.cloud\.google\.com/.test(final)) return null;
     const html = r.ok && (r.headers.get("content-type") || "").includes("html") ? await r.text().catch(() => "") : "";
-    return { url: final, image: imageFrom(html, final) };
+    return { url: final, image: imageFrom(html, final), text: pageText(html), status: r.status };
   } catch { return null; }
+}
+
+/** HTML-dən oxunaqlı mətn (AI yoxlaması üçün). */
+function pageText(html: string): string {
+  const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").trim();
+  const desc = html.match(/<meta[^>]+(?:name|property)=["'](?:og:)?description["'][^>]*content=["']([^"']+)["']/i)?.[1] || "";
+  const body = html.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+  return `${title}\n${desc}\n${body}`.slice(0, 7000);
+}
+
+const JUDGE_MODELS = ["gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"];
+type Verdict = { ok: boolean; reason: string; deadline?: string };
+
+/** AI səhifənin özünü oxuyub qərar verir: bu real, açıq fürsətdirmi? Cavab alınmasa null (bilinmir). */
+async function judge(o: { title: string; org?: string; type?: string; deadline?: string }, text: string): Promise<Verdict | null> {
+  if (!aiReady()) return null;
+  if (text.replace(/\s/g, "").length < 200) return { ok: false, reason: "səhifənin mətni oxunmadı" };
+  const prompt = `Bu gün ${today()}. Aşağıda bir veb səhifənin mətni var. İddia olunan fürsət: "${o.title}"${o.org ? ` (${o.org})` : ""}, növ: ${o.type || "?"}${o.deadline ? `, son tarix: ${o.deadline}` : ""}.
+Səhifəni oxu və qərar ver. ok=true YALNIZ bu halda: səhifə məhz bu fürsət haqqındadır (ümumi ana səhifə, xəbər siyahısı, başqa tədbir deyil) VƏ bu gün qeydiyyat/müraciət hələ açıqdır və ya tezliklə açılacaq.
+ok=false: qeydiyyat bağlanıb, "sold out", "biletlər bitib", "registration closed", "applications closed", tədbir artıq keçib, keçən ilin/köhnə versiyası, səhifə xəta/boş, fürsət səhifədə yoxdur, şübhəlidir.
+Səhifədə son müraciət tarixi görünürsə, onu YYYY-MM-DD kimi "deadline"-a yaz.
+YALNIZ JSON: {"ok":true|false,"reason":"qısa səbəb azərbaycanca","deadline":"YYYY-MM-DD və ya boş"}
+
+SƏHİFƏ:
+${text}`;
+  for (const model of JUDGE_MODELS) {
+    const { text: out, status } = await callGemini(model, prompt, false);
+    const m = out.match(/\{[\s\S]*\}/);
+    if (m) { try { const v = JSON.parse(m[0]); return { ok: v.ok === true, reason: String(v.reason || "").slice(0, 160), deadline: isDay(String(v.deadline || "")) ? String(v.deadline) : "" }; } catch { /* növbəti */ } }
+    if (status === 401 || status === 403) return null;
+  }
+  return null;
+}
+
+/** Kiçik paralellik ilə map (Gemini limitinə düşməmək üçün). */
+async function pool<T, R>(xs: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(xs.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, xs.length) }, async () => { while (i < xs.length) { const k = i++; out[k] = await fn(xs[k]); } }));
+  return out;
+}
+
+/** Saytdakı fürsətləri yenidən yoxlayır: link işləmir, qeydiyyat bağlanıb, sold out, fake → arxivə (silinmir). */
+export async function recheckOpps(limit = 40, until = Date.now() + 240000) {
+  const d = db(); const day = today();
+  const s = await d.collection(COL).where("status", "==", "live").get();
+  const todo = s.docs.filter((x) => x.data().source !== "admin")
+    .sort((a, b) => (a.data().checkedAt?.toMillis?.() || 0) - (b.data().checkedAt?.toMillis?.() || 0)).slice(0, limit);
+  let checked = 0, removed = 0; const why: string[] = [];
+  await pool(todo, 4, async (doc) => {
+    if (Date.now() > until) return;
+    const x = doc.data(); const v = await verify(String(x.link || ""));
+    const verdict: Verdict | null = !v ? { ok: false, reason: "link açılmır" } : await judge(x as { title: string }, v.text);
+    checked++;
+    if (verdict && !verdict.ok) {
+      removed++; why.push(`${String(x.title).slice(0, 50)}: ${verdict.reason}`);
+      await doc.ref.update({ status: "expired", expiredAt: FieldValue.serverTimestamp(), checkedAt: FieldValue.serverTimestamp(), checkNote: verdict.reason });
+    } else {
+      const upd: Record<string, unknown> = { checkedAt: FieldValue.serverTimestamp() };
+      if (verdict?.deadline && verdict.deadline >= day && verdict.deadline !== x.deadline) upd.deadline = verdict.deadline;
+      if (v && x.image === undefined) upd.image = v.image;
+      await doc.ref.update(upd);
+    }
+  });
+  return { checked, removed, why: why.slice(0, 15) };
 }
 
 /** Bir linkin səhifəsindəki şəkil (admin əl ilə əlavə edəndə). */
@@ -100,8 +165,8 @@ function parseItems(text: string): Record<string, unknown>[] {
 // Hər modeli sınayır; hamısı alınmasa, bütün səhvləri göstərir (yalnız sonuncunu yox).
 async function searchGemini(prompt: string): Promise<{ text: string; model: string }> {
   const errs: string[] = [];
-  const deadline = Date.now() + 110000;
-  for (const grounded of [true, false]) {
+  const deadline = Date.now() + 75000;
+  for (const grounded of [true]) {
     for (const model of MODELS) {
       if (Date.now() > deadline) break;
       const { status, text, msg } = await callGemini(model, prompt, grounded);
@@ -123,8 +188,8 @@ export async function refreshOpps(by = "cron") {
     const x = doc.data();
     if (x.deadline && x.deadline < day) { await doc.ref.update({ status: "expired", expiredAt: FieldValue.serverTimestamp() }); expired++; }
   }
-  const images = await fillImages().catch(() => ({ checked: 0, found: 0 }));
-  if (!aiReady()) return { expired, images, skipped: "GEMINI_API_KEY yoxdur" };
+  const until = Date.now() + 265000;
+  if (!aiReady()) return { expired, skipped: "GEMINI_API_KEY yoxdur" };
 
   // 2) AI axtarışı: hər növ üçün ayrıca axtarış (paralel), çünki bir böyük sorğu çox vaxt az və ya boş qaytarır.
   const known = new Set((await d.collection(COL).select().get()).docs.map((x) => x.id));
@@ -159,19 +224,28 @@ Mətnlər Azərbaycan dilində. Cavabın sonunda bu formatda JSON massivi ver:
     if (known.has(oppId(c.link))) { dup++; return false; }
     return true;
   });
-  // Linkləri paralel yoxlayırıq ki, gecə işi vaxta sığsın.
-  const finals = await Promise.all(cands.map((c) => verify(c.link)));
+  // Hər linki açırıq və AI səhifənin özünü oxuyub təsdiqləyir (fake, bağlanmış, sold out olanlar düşmür).
+  const finals = await pool(cands, 4, async (c) => {
+    if (Date.now() > until) return { v: null, verdict: { ok: false, reason: "vaxt çatmadı, sabah yoxlanacaq" } as Verdict };
+    const v = await verify(c.link); if (!v) return null;
+    const verdict = await judge(c, v.text);
+    if (!verdict) return { v, verdict: { ok: false, reason: "AI yoxlaya bilmədi" } as Verdict };
+    return { v, verdict };
+  });
+  const why: string[] = [];
   for (let i = 0; i < cands.length; i++) {
-    const c = cands[i], v = finals[i];
-    if (!v) { rejected++; continue; }
-    const final = v.url;
+    const c = cands[i], r = finals[i];
+    if (!r) { rejected++; continue; }
+    if (!r.verdict.ok) { rejected++; why.push(`${c.title.slice(0, 40)}: ${r.verdict.reason}`); continue; }
+    const v = r.v!, final = v.url;
     const id = oppId(final); if (known.has(id)) { dup++; continue; }
     known.add(id);
-    await d.collection(COL).doc(id).set({ ...c, link: final, image: v.image, status: "live", source: "ai", model, by, createdAt: FieldValue.serverTimestamp() });
+    const deadline = r.verdict.deadline && r.verdict.deadline >= day ? r.verdict.deadline : c.deadline;
+    await d.collection(COL).doc(id).set({ ...c, deadline, link: final, image: v.image, status: "live", source: "ai", model, by, createdAt: FieldValue.serverTimestamp(), checkedAt: FieldValue.serverTimestamp() });
     added++;
   }
   if (added) await d.collection("auto_log").add({ at: FieldValue.serverTimestamp(), src: "ai", type: "opps", text: `Fürsətlər: ${added} yeni tapıldı` });
-  return { model, found: list.length, added, dup, rejected, expired, images, notes };
+  return { model, found: list.length, added, dup, rejected, expired, notes, why: why.slice(0, 12) };
 }
 
 /** Saytda göstəriləcək açıq fürsətlər. */
