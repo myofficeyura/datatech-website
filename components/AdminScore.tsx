@@ -7,6 +7,7 @@ import { collection, getDocs, limit, query, Timestamp, where } from "firebase/fi
 import { fb } from "@/lib/firebase";
 import { addRecord, listRecords, setRecord, toDate, type Rec } from "@/lib/store";
 import { bakuParts } from "@/lib/track";
+import { buildSignals, publicRows } from "@/lib/scoreBuild";
 import {
   aliasKey, BONUS_MAX, CHANNELS, computeMonth, makeMatcher, manualSignals, mergeImports, parseRoster, parseWhatsapp,
   STREAK_MULT, whatsappSignals, type MemberScore, type RosterRow, type Signal,
@@ -54,54 +55,6 @@ async function loadAll(month: string): Promise<Data> {
   };
 }
 
-/** Bütün mənbələri siqnala çevirir: importlar (WhatsApp, sosial, əl ilə), sayt hadisələri, QR check-in, dəvətlər. */
-function buildSignals(d: Data): Signal[] {
-  const byUid = new Map(d.users.map((u) => [u.id, u]));
-  const emailOf = (uid?: unknown) => { const u = uid ? byUid.get(String(uid)) : null; return u?.email ? String(u.email).toLowerCase() : null; };
-  const imported = mergeImports(d.imports.filter((i) => i.active !== false).map((i) => (i.signals as Signal[]) || []));
-
-  // Sayt: hər aktiv gün, çatbot sualı, səhifə baxışı, tədbirə qeydiyyat, form, qiymət.
-  const site = new Map<string, Signal>();
-  const add = (member: string, day: string, channel: Signal["channel"], kind: string, n = 1, once = false) => {
-    const k = `${member}|${day}|${kind}`; const o = site.get(k);
-    if (o) { if (!once) o.n += n; } else site.set(k, { member, day, channel, kind, n, source: "sayt" });
-  };
-  for (const e of d.events) {
-    const m = emailOf(e.uid); const day = String(e.day || ""); if (!m || !day) continue;
-    add(m, day, "web", "web_day", 1, true);
-    if (e.type === "page_view") add(m, day, "web", "page_view");
-    else if (e.type === "chat_question") add(m, day, "web", "chat");
-    else if (e.type === "event_register") add(m, day, "events", "register");
-    else if (e.type === "form_submit") add(m, day, "contrib", e.label === "feedback" ? "feedback" : "form");
-    else if (e.type === "rating") add(m, day, "contrib", "feedback");
-  }
-
-  // QR check-in: tədbir və dərs. Başlamadan 10 dəq. sonraya qədər gələn "vaxtında" sayılır.
-  const sess = new Map(d.sessions.map((s) => [s.id, s]));
-  const ci: Signal[] = [];
-  for (const c of d.checkins) {
-    const s = sess.get(String(c.code)); if (!s) continue;
-    const m = String(c.email || emailOf(c.uid) || "").toLowerCase(); if (!m) continue;
-    const day = String(s.day); const lesson = s.kind === "lesson";
-    ci.push({ member: m, day, channel: lesson ? "lessons" : "events", kind: lesson ? "lesson" : "checkin", n: 1, source: "check-in" });
-    const at = toDate(c.updatedAt) || toDate(c.at); const start = s.start ? new Date(`${day}T${s.start}:00+04:00`) : null;
-    if (!lesson && at && start && at.getTime() <= start.getTime() + 10 * 6e4) ci.push({ member: m, day, channel: "events", kind: "ontime", n: 1, source: "check-in" });
-  }
-
-  const all = [...imported, ...site.values(), ...ci];
-
-  // Dəvət: dəvət etdiyi üzv həmin ay aktiv olubsa, dəvət edənə +10 (üzvün ayın ilk aktiv günü).
-  const firstDay = new Map<string, string>();
-  for (const s of all) { const k = `${s.member}|${s.day.slice(0, 7)}`; const o = firstDay.get(k); if (!o || s.day < o) firstDay.set(k, s.day); }
-  const byRef = new Map(d.users.filter((u) => u.refCode).map((u) => [String(u.refCode), u]));
-  for (const u of d.users) {
-    const ref = u.referredBy ? byRef.get(String(u.referredBy)) : null; const me = emailOf(u.id); const them = ref ? emailOf(ref.id) : null;
-    if (!me || !them || me === them) continue;
-    for (const [k, day] of firstDay) if (k.startsWith(me + "|")) all.push({ member: them, day, channel: "referral", kind: "referral_active", n: 1, source: "dəvət" });
-  }
-  return all;
-}
-
 /* ============================ Reytinq ============================ */
 export function ScoreTab() {
   const [month, setMonth] = useState(thisMonth());
@@ -127,8 +80,15 @@ export function ScoreTab() {
       .map((p) => ({ ...p, nowTotal: nowMap.get(p.member)?.total || 0 }));
     const inactive = data.roster.filter((r) => !nowMap.has(r.email));
     const sources = new Map<string, number>(); for (const s of signals) if (s.day.startsWith(month)) sources.set(s.source, (sources.get(s.source) || 0) + 1);
-    return { now, prevMap, fading, inactive, signals, sources, names };
+    return { now, prev, prevMap, fading, inactive, signals, sources, names };
   }, [data, month]);
+
+  // Admin reytinqə baxanda saytdakı /reytinq səhifəsi də dərhal eyni nəticə ilə yenilənir (stats/rating).
+  useEffect(() => {
+    if (!calc || !data || month !== thisMonth()) return;
+    setRecord("stats", "rating", { month, rows: publicRows(calc.now, data.users), prevMonth: shiftMonth(month, -1),
+      prevTop: publicRows(calc.prev, data.users, 3), by: "admin", at: new Date().toISOString() }, false).catch(() => {});
+  }, [calc, data, month]);
 
   const archive = async () => {
     if (!calc) return;

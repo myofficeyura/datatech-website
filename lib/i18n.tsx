@@ -8,7 +8,7 @@ const DICT = {
   home: ["Ana səhifə", "Home"], home_s: ["Ana", "Home"], about: ["Haqqımızda", "About"], events: ["Tədbirlər", "Events"],
   roadmap: ["Yol xəritəsi", "Roadmap"], resources: ["Resurslar", "Resources"], rating: ["Reytinq", "Leaderboard"],
   cabinet: ["Kabinet", "Cabinet"], more: ["Daha çox", "More"], team: ["Komanda", "Team"], projects: ["Layihələr", "Projects"],
-  competitions: ["Yarışlar", "Competitions"], teamfinder: ["Komanda axtar", "Team finder"], quiz: ["Həftəlik quiz", "Weekly quiz"],
+  competitions: ["Yarışlar", "Competitions"], teamfinder: ["Komanda tap", "Team finder"], quiz: ["Həftəlik quiz", "Weekly quiz"],
   mentors: ["Mentorlar", "Mentors"], career: ["Karyera", "Careers"], news: ["AI xəbərləri", "AI news"], opps: ["Fürsətlər", "Opportunities"], blog: ["Bloq", "Blog"],
   gallery: ["Qalereya", "Gallery"], stats: ["Statistika", "Stats"], partners: ["Tərəfdaşlar", "Partners"],
   certificate: ["Sertifikat yoxla", "Verify certificate"], badges: ["Nişanlar", "Badges"], faq: ["Suallar", "FAQ"], feedback: ["Rəy bildir", "Feedback"],

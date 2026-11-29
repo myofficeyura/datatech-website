@@ -5,7 +5,7 @@ import { EVENTS, type EventItem, type L, type Mentor } from "@/lib/data";
 import { fmtDate, useLang } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { ALLOWED_DOMAIN, firebaseEnabled } from "@/lib/firebase";
-import { getRecord, setRecord, listRecords, type Rec } from "@/lib/store";
+import { getRecord, setRecord, type Rec } from "@/lib/store";
 import { Icon } from "./Icon";
 import { useToast } from "./Shell";
 
@@ -143,7 +143,11 @@ export function useLeaderboard(n = 50) {
   const [rows, setRows] = useState<Rec[] | null>(null);
   useEffect(() => {
     if (!firebaseEnabled) { setRows(SAMPLE_LB.slice(0, n)); return; }
-    listRecords("members", { order: "points", dir: "desc", limit: n }).then(setRows).catch(() => setRows([]));
+    // Admin paneldəki aktivlik alqoritminin nəticəsi (stats/rating): admin baxanda və hər gecə yenilənir.
+    getRecord("stats", "rating").then((d) => {
+      const list = ((d?.rows as { name: string; uid: string | null; total: number; rank: number; top?: string[] }[]) || []).slice(0, n);
+      setRows(list.map((r) => ({ id: r.uid || `n-${r.rank}`, name: r.name, points: r.total, top: r.top || [] })));
+    }).catch(() => setRows([]));
   }, [n]);
   return rows;
 }

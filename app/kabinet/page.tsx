@@ -34,8 +34,10 @@ function Cabinet() {
   }, [user]);
   if (!user) return null;
   const rank = lb ? lb.findIndex((r) => r.id === user.uid) + 1 : 0;
-  const nextBadgeAt = 1500;
-  const pct = Math.min(100, Math.round((user.points / nextBadgeAt) * 100));
+  // Bu ayın aktivlik balı (0-100), admin paneldəki alqoritmlə eyni.
+  const mine = lb?.find((r) => r.id === user.uid);
+  const score = Number(mine?.points || 0);
+  const pct = Math.min(100, Math.round(score));
   const invite = typeof window !== "undefined" ? `${location.origin}/d/${user.refCode}` : "";
   const copy = async (v: string) => { try { await navigator.clipboard.writeText(v); toast(az ? "Kopyalandı" : "Copied"); } catch { toast(v); } };
   const myIdx = lb ? lb.findIndex((r) => r.id === user.uid) : -1;
@@ -53,9 +55,9 @@ function Cabinet() {
         <div className="kpis">
           <div className="panel kpi">
             <span className="lbl">{t("points")}</span>
-            <div className="num"><CountUp to={user.points} /></div>
+            <div className="num">{score}<span className="muted" style={{ fontSize: 16 }}> / 100</span></div>
             <div className="prog"><i style={{ width: `${pct}%` }} /></div>
-            <span className="lbl">{user.points < nextBadgeAt ? <>"Data Explorer" {az ? "nişanına" : "badge in"} <b style={{ color: "var(--fg)" }}>{nextBadgeAt - user.points} {az ? "xal" : "pts"}</b> {az ? "qalıb" : ""}</> : (az ? "Data Explorer nişanı açıldı" : "Data Explorer unlocked")}</span>
+            <span className="lbl">{az ? "Bu ayın aktivlik balı" : "This month's activity score"}{mine && (mine.top as string[])?.length ? ` · ${(mine.top as string[]).join(", ")}` : ""}</span>
           </div>
           <div className="panel kpi"><span className="lbl">{az ? "Reytinq yeri" : "Rank"}</span><div className="num">{rank ? <>#<CountUp to={rank} /></> : "–"}</div><span className="lbl">{lb?.length || 0} {az ? "üzv arasında" : "members"}</span></div>
           <div className="panel kpi"><span className="lbl">{t("events")}</span><div className="num"><CountUp to={regs.length} /></div><span className="lbl">{az ? "qeydiyyat" : "registrations"}</span></div>
@@ -83,7 +85,7 @@ function Cabinet() {
             </div>
             <div className="panel box stack">
               <h3>{az ? "Dəvət linkin" : "Your invite link"}</h3>
-              <p className="note">{az ? "Dostun bu linklə qoşulsa, hər biri üçün +50 xal. Həftənin ən çox üzv gətirəni \"Həftənin ambassadoru\" olur." : "+50 points for every friend who joins with this link. The top recruiter each week becomes Ambassador of the week."}</p>
+              <p className="note">{az ? "Dostun bu linklə qoşulub həmin ay aktiv olsa, reytinqdə \"Dəvət\" balı qazanırsan (hər dost üçün 10 xal)." : "When a friend joins with this link and is active that month, you earn referral points (10 per friend)."}</p>
               <div style={{ display: "flex", gap: 8 }}><input className="input" readOnly value={invite} id="invite" aria-label="Dəvət linki" onFocus={(e) => e.target.select()} /><button className="btn pri sm" style={{ height: 46 }} type="button" onClick={() => copy(invite)}><Icon name="copy" size={16} /></button></div>
             </div>
           </div>

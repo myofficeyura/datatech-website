@@ -61,7 +61,10 @@ export default function Opportunities() {
                 {o.deadline && <span><Icon name="cal" size={15} />{az ? "Son tarix: " : "Deadline: "}{fmt(o.deadline)}</span>}
                 {(o.place || o.online) && <span><Icon name="info" size={15} />{o.place || (az ? "Onlayn" : "Online")}</span>}
               </div>
-              <a className="btn pri sm" href={o.link} target="_blank" rel="noopener noreferrer">{az ? "Qeydiyyat və ətraflı" : "Apply / details"} →</a>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
+                <a className="btn pri sm" href={o.link} target="_blank" rel="noopener noreferrer">{az ? "Qeydiyyat və ətraflı" : "Apply / details"} →</a>
+                {["hakaton", "yarış"].includes(o.type) && <a className="btn sec sm" href={`/komanda-axtar?event=${encodeURIComponent(o.title)}`}>{az ? "Komanda yoldaşı tap" : "Find a teammate"}</a>}
+              </div>
             </article>
           );
         })}
