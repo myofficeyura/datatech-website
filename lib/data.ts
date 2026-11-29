@@ -13,6 +13,7 @@ export const SITE = {
   linkedin: "https://www.linkedin.com/in/datatech-beu/",
   linktree: "https://linktr.ee/datatech.beu",
   tiktok: "https://www.tiktok.com/@datatech.beu",
+  youtube: "https://www.youtube.com/@datatech-beu",
   whatsapp: "https://chat.whatsapp.com/FtHWr7NQ4JNH20xzO15O2n",
   handle: "@datatech.beu",
   email: "datatech.beu@gmail.com",
