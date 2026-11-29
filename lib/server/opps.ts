@@ -11,7 +11,7 @@ export const OPP_TYPES = ["yarış", "hakaton", "təlim", "təcrübə", "könül
 export type OppType = (typeof OPP_TYPES)[number];
 export type Opp = {
   id: string; title: string; org: string; type: OppType; deadline: string; link: string; desc: string;
-  place: string; online: boolean; image?: string; status: "live" | "pending" | "hidden" | "expired"; source: "ai" | "admin";
+  place: string; online: boolean; image?: string; apply?: string; status: "live" | "pending" | "hidden" | "expired"; source: "ai" | "admin";
 };
 
 const MODELS = [...new Set([process.env.GEMINI_SEARCH_MODEL, "gemini-flash-latest", "gemini-3.8-flash", "gemini-flash-lite-latest", "gemini-2.5-flash"].filter(Boolean) as string[])];
@@ -54,8 +54,23 @@ async function verify(link: string): Promise<{ url: string; image: string; text:
     const final = r.url && r.url.startsWith("https://") ? r.url : link;
     if (/vertexaisearch\.cloud\.google\.com/.test(final)) return null;
     const html = r.ok && (r.headers.get("content-type") || "").includes("html") ? await r.text().catch(() => "") : "";
-    return { url: final, image: imageFrom(html, final), text: pageText(html), status: r.status };
+    const links = applyLinks(html, final);
+    return { url: final, image: imageFrom(html, final), text: pageText(html) + (links.length ? "\n\nSƏHİFƏDƏKİ QEYDİYYAT LİNKLƏRİ:\n" + links.join("\n") : ""), status: r.status };
   } catch { return null; }
+}
+
+/** Səhifədəki qeydiyyat/müraciət linkləri (AI düzgününü seçsin). */
+function applyLinks(html: string, base: string): string[] {
+  const out = new Set<string>();
+  for (const m of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const txt = m[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+    let u = ""; try { u = new URL(m[1].replace(/&amp;/g, "&"), base).toString(); } catch { continue; }
+    if (!u.startsWith("https://")) continue;
+    if (/forms\.gle|docs\.google\.com\/forms|typeform|jotform|tally\.so|airtable\.com|forms\.office|eventbrite|luma\.|lu\.ma|devpost|apply|register|signup|sign-up|registration|qeydiyyat|muraci|müraci|application|bilet|ticket/i.test(u + " " + txt))
+      out.add(`${txt || "-"} -> ${u}`);
+    if (out.size >= 25) break;
+  }
+  return [...out];
 }
 
 /** HTML-dən oxunaqlı mətn (AI yoxlaması üçün). */
@@ -68,7 +83,7 @@ function pageText(html: string): string {
 }
 
 const JUDGE_MODELS = ["gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-flash-latest"];
-type Verdict = { ok: boolean; reason: string; deadline?: string };
+type Verdict = { ok: boolean; reason: string; deadline?: string; apply?: string };
 
 /** AI səhifənin özünü oxuyub qərar verir: bu real, açıq fürsətdirmi? Cavab alınmasa null (bilinmir). */
 async function judge(o: { title: string; org?: string; type?: string; deadline?: string }, text: string): Promise<Verdict | null> {
@@ -78,14 +93,16 @@ async function judge(o: { title: string; org?: string; type?: string; deadline?:
 Səhifəni oxu və qərar ver. ok=true YALNIZ bu halda: səhifə məhz bu fürsət haqqındadır (ümumi ana səhifə, xəbər siyahısı, başqa tədbir deyil) VƏ bu gün qeydiyyat/müraciət hələ açıqdır və ya tezliklə açılacaq.
 ok=false: qeydiyyat bağlanıb, "sold out", "biletlər bitib", "registration closed", "applications closed", tədbir artıq keçib, keçən ilin/köhnə versiyası, səhifə xəta/boş, fürsət səhifədə yoxdur, şübhəlidir.
 Səhifədə son müraciət tarixi görünürsə, onu YYYY-MM-DD kimi "deadline"-a yaz.
-YALNIZ JSON: {"ok":true|false,"reason":"qısa səbəb azərbaycanca","deadline":"YYYY-MM-DD və ya boş"}
+"apply": məhz bu fürsətin qeydiyyat formuna / müraciət səhifəsinə aparan link (aşağıdakı "QEYDİYYAT LİNKLƏRİ" siyahısından, dəqiq olduğu kimi). Uyğun link yoxdursa və ya bu səhifənin özü formdursa, boş qoy. Uydurma.
+YALNIZ JSON: {"ok":true|false,"reason":"qısa səbəb azərbaycanca","deadline":"YYYY-MM-DD və ya boş","apply":"https://... və ya boş"}
 
 SƏHİFƏ:
 ${text}`;
   for (const model of JUDGE_MODELS) {
     const { text: out, status } = await callGemini(model, prompt, false);
     const m = out.match(/\{[\s\S]*\}/);
-    if (m) { try { const v = JSON.parse(m[0]); return { ok: v.ok === true, reason: String(v.reason || "").slice(0, 160), deadline: isDay(String(v.deadline || "")) ? String(v.deadline) : "" }; } catch { /* növbəti */ } }
+    if (m) { try { const v = JSON.parse(m[0]); return { ok: v.ok === true, reason: String(v.reason || "").slice(0, 160), deadline: isDay(String(v.deadline || "")) ? String(v.deadline) : "",
+        apply: /^https:\/\/\S+$/.test(String(v.apply || "")) && text.includes(String(v.apply)) ? String(v.apply) : "" }; } catch { /* növbəti */ } }
     if (status === 401 || status === 403) return null;
   }
   return null;
@@ -117,6 +134,7 @@ export async function recheckOpps(limit = 40, until = Date.now() + 240000) {
       const upd: Record<string, unknown> = { checkedAt: FieldValue.serverTimestamp() };
       if (verdict?.deadline && verdict.deadline >= day && verdict.deadline !== x.deadline) upd.deadline = verdict.deadline;
       if (v && x.image === undefined) upd.image = v.image;
+      if (verdict?.apply && verdict.apply !== x.apply) upd.apply = verdict.apply;
       await doc.ref.update(upd);
     }
   });
@@ -241,7 +259,7 @@ Mətnlər Azərbaycan dilində. Cavabın sonunda bu formatda JSON massivi ver:
     const id = oppId(final); if (known.has(id)) { dup++; continue; }
     known.add(id);
     const deadline = r.verdict.deadline && r.verdict.deadline >= day ? r.verdict.deadline : c.deadline;
-    await d.collection(COL).doc(id).set({ ...c, deadline, link: final, image: v.image, status: "live", source: "ai", model, by, createdAt: FieldValue.serverTimestamp(), checkedAt: FieldValue.serverTimestamp() });
+    await d.collection(COL).doc(id).set({ ...c, deadline, link: final, apply: r.verdict.apply || "", image: v.image, status: "live", source: "ai", model, by, createdAt: FieldValue.serverTimestamp(), checkedAt: FieldValue.serverTimestamp() });
     added++;
   }
   if (added) await d.collection("auto_log").add({ at: FieldValue.serverTimestamp(), src: "ai", type: "opps", text: `Fürsətlər: ${added} yeni tapıldı` });
@@ -256,6 +274,6 @@ export async function publicOpps() {
     .filter((o) => !o.deadline || o.deadline >= day)
     // Tarixsiz AI tapıntıları 45 gündən sonra göstərilmir.
     .filter((o) => o.deadline || o.source === "admin" || !o.createdAt || Date.now() - o.createdAt.toMillis() < 45 * 864e5)
-    .map(({ id, title, org, type, deadline, link, desc, place, online, image, source }) => ({ id, title, org, type, deadline, link, desc, place, online, image: image || "", source }));
+    .map(({ id, title, org, type, deadline, link, apply, desc, place, online, image, source }) => ({ id, title, org, type, deadline, link: apply || link, page: link, desc, place, online, image: image || "", source }));
   return items.sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"));
 }

@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 
 const TKEY: Record<string, string> = { "yarış": "c", hakaton: "h", "təlim": "t", "təcrübə": "i", "könüllülük": "v", "təqaüd": "s", "tədbir": "e" };
 const TICON: Record<string, string> = { "yarış": "trophy", hakaton: "code", "təlim": "book", "təcrübə": "brief", "könüllülük": "hand", "təqaüd": "star", "tədbir": "cal" };
-type Opp = { id: string; title: string; org: string; type: string; deadline: string; link: string; desc: string; place: string; online: boolean; image?: string; source: string };
+type Opp = { id: string; title: string; org: string; type: string; deadline: string; link: string; desc: string; place: string; online: boolean; image?: string; page?: string; source: string };
 
 const TYPES: [string, string, string][] = [
   ["", "Hamısı", "All"], ["yarış", "Yarışlar", "Competitions"], ["hakaton", "Hakatonlar", "Hackathons"], ["təlim", "Təlimlər", "Trainings"],
@@ -68,7 +68,8 @@ export default function Opportunities() {
                 {(o.place || o.online) && <span><Icon name="info" size={15} />{o.place || (az ? "Onlayn" : "Online")}</span>}
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
-                <a className="btn pri sm" href={o.link} target="_blank" rel="noopener noreferrer">{az ? "Qeydiyyat və ətraflı" : "Apply / details"} →</a>
+                <a className="btn pri sm" href={o.link} target="_blank" rel="noopener noreferrer">{o.page && o.page !== o.link ? (az ? "Qeydiyyat" : "Apply") : az ? "Qeydiyyat və ətraflı" : "Apply / details"} →</a>
+                {o.page && o.page !== o.link && <a className="btn sec sm" href={o.page} target="_blank" rel="noopener noreferrer">{az ? "Ətraflı" : "Details"}</a>}
                 {["hakaton", "yarış"].includes(o.type) && <a className="btn sec sm" href={`/komanda-axtar?event=${encodeURIComponent(o.title)}`}>{az ? "Komanda yoldaşı tap" : "Find a teammate"}</a>}
               </div>
             </article>
