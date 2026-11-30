@@ -161,7 +161,7 @@ function health(d: Any): { key: string; label: string; h: Health; text: string }
   const soc = (s: Any | null) => !s ? { h: "off" as Health, text: "qoşulmayıb" } : s.error && (!s.lastAt || (s.errorAt || 0) > s.lastAt) ? { h: "warn" as Health, text: "xəta: " + String(s.error).slice(0, 60) } : fresh(s.lastAt, 30) ? { h: "ok" as Health, text: `yeniləndi ${ago(s.lastAt)}` } : { h: "warn" as Health, text: `köhnə (${ago(s.lastAt)})` };
   return [
     { key: "sheets", label: "Üzv forması (Sheets)", ...(st.sheets ? (fresh(st.sheets.lastAt, 7) ? { h: "ok" as Health, text: `sinxron ${ago(st.sheets.lastAt)}` } : { h: "warn" as Health, text: `son sinxron ${ago(st.sheets.lastAt)}` }) : { h: "off" as Health, text: "qurulmayıb" }) },
-    { key: "whatsapp", label: "WhatsApp botu", ...bot(st.whatsapp) },
+    { key: "whatsapp", label: "WhatsApp (ixrac)", ...(st.whatsapp?.lastAt ? (fresh(st.whatsapp.lastAt, 7 * 24) ? { h: "ok" as Health, text: `son yükləmə ${ago(st.whatsapp.lastAt)}` } : { h: "warn" as Health, text: `son yükləmə ${ago(st.whatsapp.lastAt)}` }) : { h: "off" as Health, text: "hələ yüklənməyib" }) },
     { key: "discord", label: "Discord botu", ...bot(st.discord) },
     { key: "instagram", label: "Instagram", ...soc(st.instagram) },
     { key: "tiktok", label: "TikTok", ...soc(st.tiktok) },
@@ -411,7 +411,7 @@ function SocialView({ d, go }: { d: Any; go: (v: View) => void }) {
       <div className="a-grid2">{block("instagram", "Instagram")}{block("tiktok", "TikTok")}</div>
       <div className="a-grid2">
         <Card title="LinkedIn"><p className="note">DataTech hazırda şəxsi profil kimi açılıb (linkedin.com/in/datatech-beu). LinkedIn şəxsi profillər üçün analitika API-si vermir. Avtomatik izləmək üçün <b>Company Page</b> açmaq və LinkedIn-dən &quot;Community Management API&quot; təsdiqi almaq lazımdır. O vaxta qədər LinkedIn aktivliyi &quot;Reytinq → Data yüklə&quot; ilə cədvəl kimi əlavə olunur.</p></Card>
-        <Card title="Discord"><p className="note">Discord serveri açılanda WhatsApp ilə eyni kollektor onu da izləyəcək: mesajlar, qoşulan/çıxan, aktiv üzvlər. Analitika &quot;WhatsApp və Discord&quot; bölməsində görünür.</p><button className="btn sec sm" type="button" onClick={() => go("chat")}>Bax →</button></Card>
+        <Card title="Discord"><p className="note">Discord botu mesajları, qoşulan/çıxanları və aktiv üzvləri izləyir. Analitika &quot;WhatsApp və Discord&quot; bölməsində görünür.</p><button className="btn sec sm" type="button" onClick={() => go("chat")}>Bax →</button></Card>
       </div>
     </>
   );
@@ -454,7 +454,7 @@ function SetupView({ data, setup, run, busy }: { data: Any | null; setup: Any | 
       if (!r) { setBf("Dayandı, xətaya bax."); return; }
       written += r.result?.written || 0;
     }
-    setBf(`Hazırdır: ${written} yeni mesaj əlavə olundu (${msgs.length} oxundu; artıq olanlar və bot işə düşəndən sonrakılar təkrar sayılmadı).`);
+    setBf(`Hazırdır: ${written} yeni mesaj əlavə olundu (${msgs.length} oxundu; artıq olanlar təkrar sayılmadı).`);
   };
 
   if (!setup) return <p className="note">Yüklənir…</p>;
@@ -475,29 +475,14 @@ function SetupView({ data, setup, run, busy }: { data: Any | null; setup: Any | 
         <button className="btn sec sm" type="button" disabled={busy} onClick={() => run({ action: "rotate", source: "sheets" }, "Yeni açar yaradıldı. Kodu yenidən kopyalayıb Apps Script-ə yapışdır.")}>Açarı yenilə</button>
       </section>
 
-      <section className="panel box a-card"><Head k="whatsapp" title="2. WhatsApp söhbət qrupu (bot)" />
-        <p className="note">WhatsApp-ın qrup mesajlarını oxumaq üçün rəsmi API-si yoxdur. Ona görə kiçik bir proqram (kollektor) WhatsApp Web kimi &quot;əlaqəli cihaz&quot; olaraq qoşulur, qrupu <b>yalnız oxuyur</b> və hər mesajı, qoşulan/çıxanı sayta göndərir. Tövsiyə: bunun üçün <b>ayrıca nömrə</b> işlət (Samsung-da &quot;Dual Messenger&quot; ilə ikinci SIM-ə ikinci WhatsApp). Öz əsas nömrən də işləyir, amma qeyri-rəsmi qoşulma olduğu üçün kiçik bloklanma riski var. Kompüter/server söndükdə mesajlar itmir: qoşulanda WhatsApp onları çatdırır.</p>
-        <Steps items={[
-          <>Bot nömrəsini söhbət qrupuna əlavə et (və ya aşağıda <code>WA_AUTO_JOIN=1</code> yaz, özü linklə qoşulsun).</>,
-          <>Kodu yüklə: <a href={REPO_ZIP} target="_blank" rel="noopener noreferrer">ZIP</a> (aç → <code>automation/collector</code> qovluğu) və ya <a href={COLLECTOR_DIR} target="_blank" rel="noopener noreferrer">GitHub-da bax</a>.</>,
-          <>Həmin qovluqda <code>.env</code> adlı fayl yarat və aşağıdakı mətni ora yapışdır.</>,
-          <><b>Docker Desktop</b> ilə: qovluqda terminal aç → <code>docker compose up -d</code> → <code>docker compose logs -f</code>. Və ya <b>Node.js 22</b> ilə: <code>start-windows.bat</code> faylına iki dəfə klik.</>,
-          <>Ekranda QR çıxacaq: bot nömrəsinin telefonunda WhatsApp → ⋮ → <b>Əlaqəli cihazlar</b> → <b>Cihaz əlavə et</b> → skan et. Bir dəfəlikdir.</>,
-          <>Yuxarıdakı nöqtə yaşıl olacaq. Kompüter açıq olduqca işləyir; 24/7 üçün pulsuz bulud serverinə (Oracle/Google Cloud free tier) köçürmək olar.</>,
-        ]} />
-        <Code text={collectorEnv(site, keys.whatsapp || "", keys.discord || "")} rows={7} />
-        {st.whatsapp?.bot && <p className="note">Bot: {st.whatsapp.bot.connected ? "qoşulub" : "qoşulmayıb"} · qrup: {st.whatsapp.bot.group || "—"} ({st.whatsapp.bot.size || "?"} nəfər) · növbədə: {st.whatsapp.bot.queue ?? 0} · son siqnal: {ago(st.whatsapp.heartbeatAt)}</p>}
-        <p className="note">Üzvlərə qrupda bir dəfə bildirmək düzgün olar: &quot;Qrupun aktivlik statistikası DataTech reytinqi üçün avtomatik hesablanır&quot;.</p>
-        <button className="btn sec sm" type="button" disabled={busy} onClick={() => run({ action: "rotate", source: "whatsapp" }, "Yeni WhatsApp açarı yaradıldı. .env faylında WA_KEY-i dəyiş və kollektoru yenidən başlat.")}>Açarı yenilə</button>
-      </section>
-
-      <section className="panel box a-card"><h3>3. Köhnə WhatsApp tarixçəsi (bir dəfəlik, istəyə bağlı)</h3>
-        <p className="note">Bot işə düşməzdən əvvəlki mesajları da analizə qatmaq üçün: qrup → ⋮ → Daha çox → <b>Söhbəti ixrac et → Mediasız</b> → .txt faylını bura at. Yalnız botdan əvvəlki mesajlar əlavə olunur, heç nə iki dəfə sayılmır.</p>
+      <section className="panel box a-card"><Head k="whatsapp" title="2. WhatsApp söhbət qrupu (əl ilə yükləmə)" />
+        <p className="note">WhatsApp botu yoxdur. Qrupda yeni yazışma olanda (hər gün və ya qrup aktivləşəndə) ixrac faylını bura yüklə: qrup → ⋮ → Daha çox → <b>Söhbəti ixrac et → Mediasız</b> → .txt faylını seç. Hər dəfə bütün faylı yükləyə bilərsən: artıq olan mesajlar təkrar sayılmır, yalnız yenilər əlavə olunur və reytinq yenilənir.</p>
         <input type="file" accept=".txt,text/plain" disabled={busy} onChange={(e) => { backfill(e.target.files?.[0]); e.target.value = ""; }} />
         {bf && <p className="note">{bf}</p>}
+        <p className="note">Üzvlərə qrupda bir dəfə bildirmək düzgün olar: &quot;Qrupun aktivlik statistikası DataTech reytinqi üçün hesablanır&quot;.</p>
       </section>
 
-      <section className="panel box a-card"><Head k="discord" title="4. Discord (server açılanda)" />
+      <section className="panel box a-card"><Head k="discord" title="3. Discord botu" />
         <Steps items={[
           <><a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer">discord.com/developers</a> → New Application → <b>Bot</b> → Reset Token → tokeni kopyala.</>,
           <>Eyni səhifədə <b>Message Content Intent</b> və <b>Server Members Intent</b> aç → Save.</>,
@@ -507,7 +492,7 @@ function SetupView({ data, setup, run, busy }: { data: Any | null; setup: Any | 
         <p className="note">Üzv formasına &quot;Discord istifadəçi adın&quot; sualı əlavə etsən, Discord aktivliyi də adlara bağlanacaq.</p>
       </section>
 
-      <section className="panel box a-card"><Head k="instagram" title="5. Instagram" />
+      <section className="panel box a-card"><Head k="instagram" title="4. Instagram" />
         <Steps items={[
           <>Instagram tətbiqində @datatech.beu → Settings → Account type → <b>Professional (Creator və ya Business)</b> hesaba keç (pulsuzdur).</>,
           <><a href="https://developers.facebook.com/apps" target="_blank" rel="noopener noreferrer">developers.facebook.com/apps</a> → Create app → &quot;Other&quot; → Business → app-a <b>Instagram</b> məhsulunu əlavə et → &quot;API setup with Instagram login&quot;.</>,
@@ -522,7 +507,7 @@ function SetupView({ data, setup, run, busy }: { data: Any | null; setup: Any | 
         <details><summary className="note">Facebook Page ilə bağlı köhnə üsul (Instagram User ID)</summary><input className="input" placeholder="Instagram Business User ID (yalnız Facebook Graph tokeni üçün)" value={ig.fbUserId} onChange={(e) => setIg({ ...ig, fbUserId: e.target.value })} style={{ marginTop: 8 }} /></details>
       </section>
 
-      <section className="panel box a-card"><Head k="tiktok" title="6. TikTok" />
+      <section className="panel box a-card"><Head k="tiktok" title="5. TikTok" />
         <Steps items={[
           <><a href="https://developers.tiktok.com/apps" target="_blank" rel="noopener noreferrer">developers.tiktok.com</a> → Connect an app → <b>Login Kit</b> əlavə et, scopes: <code>user.info.basic</code>, <code>user.info.stats</code>, <code>video.list</code>.</>,
           <>Redirect URI kimi bunu yaz: <code>{setup.social?.tiktok?.redirect}</code> <Copy text={setup.social?.tiktok?.redirect || ""} /></>,
@@ -537,12 +522,12 @@ function SetupView({ data, setup, run, busy }: { data: Any | null; setup: Any | 
         </div>
       </section>
 
-      <section className="panel box a-card"><h3>7. LinkedIn</h3>
+      <section className="panel box a-card"><h3>6. LinkedIn</h3>
         <p className="note">Şəxsi profil (linkedin.com/in/datatech-beu) üçün LinkedIn heç bir analitika API-si vermir. Avtomatlaşdırmaq üçün: <b>LinkedIn Company Page</b> aç → developer.linkedin.com-da app yarat → &quot;Community Management API&quot; üçün müraciət et (təsdiq bir neçə həftə çəkə bilər). Təsdiq gələndə bura qoşmaq asandır. İndilik LinkedIn aktivliyi &quot;Reytinq → Data yüklə&quot; ilə əlavə olunur.</p>
       </section>
 
-      <section className="panel box a-card"><Head k="cron" title="8. Gecə avtomatikası və AI" />
-        <p className="note">Hər gecə 00:00 (Bakı) sayt özü: saytın günlük statistikasını cəmləyir, Instagram/TikTok rəqəmlərini götürür, WhatsApp aktivliyini reytinqə ötürür, son 7 günün AI analizini hazırlayır. AI: {setup.ai ? "hazır (Gemini)" : "Vercel-də GEMINI_API_KEY yoxdur"}.</p>
+      <section className="panel box a-card"><Head k="cron" title="7. Gecə avtomatikası və AI" />
+        <p className="note">Hər gecə 00:00 (Bakı) sayt özü: saytın günlük statistikasını cəmləyir, Instagram/TikTok rəqəmlərini götürür, WhatsApp və Discord aktivliyini reytinqə ötürür, son 7 günün AI analizini hazırlayır. AI: {setup.ai ? "hazır (Gemini)" : "Vercel-də GEMINI_API_KEY yoxdur"}.</p>
         {cron && <p className="note">Son iş: {fmtT(cron.lastAt)} ({cron.by === "cron" ? "avtomatik" : "əl ilə"}). {Object.entries(cron.results || {}).map(([k, v]) => `${k}: ${(v as Any)?.error ? "xəta" : "ok"}`).join(" · ")}</p>}
         <button className="btn sec sm" type="button" disabled={busy} onClick={() => run({ action: "daily" }, "Gündəlik avtomatika indi işlədi.")}>{busy ? "İşləyir…" : "İndi işə sal"}</button>
       </section>
