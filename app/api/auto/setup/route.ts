@@ -6,6 +6,7 @@ import { adminReady, db, fail, requireAdmin } from "@/lib/server/admin";
 import { aiReady, analyseChat } from "@/lib/server/ai";
 import { runDaily } from "@/lib/server/daily";
 import { ingestMessages } from "@/lib/server/ingest";
+import { pullMemberSheet, serviceEmail } from "@/lib/server/sheetPull";
 import { getKeys, KEY_SOURCES, rotateKey, type KeySource } from "@/lib/server/keys";
 import { rebuildChatScore } from "@/lib/server/rebuild";
 import { fetchInstagram, fetchTiktok, saveSocialConfig, socialConfig, socialError, TIKTOK_SCOPES, tiktokRedirect } from "@/lib/server/social";
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
     const keys = await getKeys(true);
     const cfg = await socialConfig();
     return Response.json({
-      ok: true, setup: true, keys, ai: aiReady(), cron: Boolean(process.env.CRON_SECRET),
+      ok: true, setup: true, keys, serviceEmail: serviceEmail(), ai: aiReady(), cron: Boolean(process.env.CRON_SECRET),
       social: {
         instagram: { connected: Boolean(cfg.instagram?.token), tokenAt: cfg.instagram?.tokenAt || null, fb: Boolean(cfg.instagram?.fbUserId) },
         tiktok: { app: Boolean(cfg.tiktok?.clientKey), connected: Boolean(cfg.tiktok?.refreshToken), redirect: tiktokRedirect(new URL(req.url).origin) },
@@ -59,6 +60,7 @@ export async function POST(req: Request) {
         return Response.json({ ok: true, url });
       }
       case "tiktok_now": return Response.json({ ok: true, result: await fetchTiktok() });
+      case "sheets_pull": return Response.json({ ok: true, result: await pullMemberSheet() });
       case "instagram_now": return Response.json({ ok: true, result: await fetchInstagram() });
       case "analyze": {
         const src = b.src === "discord" ? "discord" : "whatsapp"; const days = Math.min(90, Math.max(1, Number(b.days) || 7));

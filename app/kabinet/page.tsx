@@ -67,8 +67,9 @@ function Cabinet() {
         <div className="cols">
           <div className="stack" style={{ minWidth: 0 }}>
             <div className="panel box">
-              <h3>{az ? "Nişanlar" : "Badges"} <span className="muted num" style={{ fontSize: 13 }}>{user.badges.length} / {BADGES.length}</span></h3>
-              <BadgeGrid have={user.badges} />
+              <h3>{az ? "Başarımlar" : "Achievements"} <span className="muted num" style={{ fontSize: 13 }}>{user.badges.length} / {BADGES.length}</span></h3>
+              <div className="prog" style={{ margin: "6px 0 12px" }}><i style={{ width: `${Math.round((user.badges.length / BADGES.length) * 100)}%` }} /></div>
+              <BadgeGrid have={user.badges} showHow />
             </div>
             <div className="panel box">
               <h3>{az ? "Sertifikatlar" : "Certificates"}</h3>
@@ -115,6 +116,13 @@ function Cabinet() {
         </div>
       </div>
       <MyGroups />
+      <section className="panel box" style={{ marginTop: 16 }}>
+        <h3>{az ? "Digər" : "More"}</h3>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+          <Link className="btn sec sm" href="/sertifikat"><Icon name="shield" size={16} />{az ? "Sertifikatı yoxla" : "Verify a certificate"}</Link>
+          <Link className="btn sec sm" href="/rey"><Icon name="pen" size={16} />{az ? "Rəy bildir" : "Give feedback"}</Link>
+        </div>
+      </section>
       <DeleteAccount />
     </>
   );

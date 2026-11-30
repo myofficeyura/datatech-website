@@ -21,7 +21,7 @@ export default function Team() {
           </article>
         ))}
       </div>
-      <h2 style={{ margin: "36px 0 6px" }}>{lang === "az" ? "Alt qruplar" : "Sub-groups"}</h2>
+      <h2 id="alt-qruplar" style={{ margin: "36px 0 6px" }}>{lang === "az" ? "Alt qruplar" : "Sub-groups"}</h2>
       <p className="muted" style={{ marginBottom: 16 }}>{lang === "az" ? "Hər üzv istədiyi qədər qrupa qoşula bilər. Qrup seçimi üzv formasındadır." : "Members can join as many groups as they like. Pick them in the member form."}</p>
       <div className="grid3">
         {SUBGROUPS.map((g) => { const lead = TEAM.find((m) => m.id === g.lead); return (

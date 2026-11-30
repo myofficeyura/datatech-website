@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     if (b.action === "recheck") return Response.json({ ok: true, result: await recheckOpps(60) });
     if (b.action === "images") return Response.json({ ok: true, result: await fillImages(60) });
     if (b.action === "status" && b.id && ["live", "hidden"].includes(b.status)) {
-      await col.doc(String(b.id)).update({ status: b.status, statusBy: by, statusAt: FieldValue.serverTimestamp() });
+      await col.doc(String(b.id)).update({ status: b.status, ...(b.status === "live" ? { approved: true } : {}), statusBy: by, statusAt: FieldValue.serverTimestamp() });
       return Response.json({ ok: true });
     }
     return Response.json({ ok: false, error: "naməlum əməliyyat" }, { status: 400 });

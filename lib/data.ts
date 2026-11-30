@@ -21,7 +21,7 @@ export const SITE = {
 
 // Rəqəmlər: Firestore-da `stats/public` sənədi varsa oradan oxunur, yoxsa bunlar göstərilir.
 // 0 olan rəqəm saytda göstərilmir.
-export const STATS = { members: 165, events: 1, faculties: 1, rating: 5 };
+export const STATS = { members: 180, events: 1, faculties: 1, rating: 5, infoDay: 60, subgroups: 5, communities: 8 };
 
 export type Member = { id: string; name: string; role: L; bio: L; photo: string; linkedin?: string };
 export const TEAM: Member[] = [
@@ -143,6 +143,16 @@ export const BADGES = [
   { id: "quiz", name: l("Quiz ustası", "Quiz master"), how: l("4 həftə quizi tam cavabla", "Ace the quiz 4 weeks in a row"), icon: "spark" },
   { id: "ambassador", name: l("Həftənin ambassadoru", "Ambassador of the week"), how: l("Həftədə ən çox üzv gətir", "Bring the most members in a week"), icon: "trophy" },
   { id: "builder", name: l("Qurucu", "Builder"), how: l("Demo Day-də layihə təqdim et", "Present a project at Demo Day"), icon: "code" },
+  { id: "member-of-month", name: l("Ayın üzvü", "Member of the month"), how: l("Ayın ən aktiv üzvü ol", "Be the most active member of the month"), icon: "trophy" },
+  { id: "profile", name: l("Tam profil", "Full profile"), how: l("Üzv formasında bütün sosial hesablarını doldur", "Fill in all your social accounts in the member form"), icon: "user" },
+  { id: "subgroup", name: l("Komanda oyunçusu", "Team player"), how: l("Alt qrupa qoşul və qrup görüşündə iştirak et", "Join a sub-group and attend a group meeting"), icon: "people" },
+  { id: "workshop-3", name: l("Workshop maratonu", "Workshop marathon"), how: l("3 workshopda iştirak et", "Attend 3 workshops"), icon: "cal" },
+  { id: "chatter", name: l("Söhbət ulduzu", "Chat star"), how: l("Bir ayda WhatsApp/Discord-da ən faydalı suallar və cavablar", "Most helpful questions and answers in a month"), icon: "chat" },
+  { id: "mentor-1on1", name: l("Mentorla görüş", "Mentor session"), how: l("Mentorla 1:1 görüş keç", "Have a 1:1 with a mentor"), icon: "hand" },
+  { id: "kaggle", name: l("Kaggle", "Kaggle"), how: l("Kaggle yarışında nəticə göndər", "Submit to a Kaggle competition"), icon: "chart" },
+  { id: "github", name: l("Açıq kod", "Open source"), how: l("GitHub-da data/AI layihəsi paylaş", "Share a data/AI project on GitHub"), icon: "code" },
+  { id: "certified", name: l("Sertifikatlı", "Certified"), how: l("İlk DataTech sertifikatını al", "Earn your first DataTech certificate"), icon: "shield" },
+  { id: "winner", name: l("Qalib", "Winner"), how: l("Hakaton və ya yarışda ilk 3-ə düş", "Place top 3 in a hackathon or competition"), icon: "star" },
 ];
 
 export const FAQ: { q: L; a: L }[] = [];
@@ -178,8 +188,5 @@ export const NAV = {
     { href: "/layiheler", key: "projects", icon: "code" },
     { href: "/xeberler", key: "news", icon: "news" },
     { href: "/qalereya", key: "gallery", icon: "image" },
-    { href: "/nisanlar", key: "badges", icon: "star" },
-    { href: "/sertifikat", key: "certificate", icon: "shield" },
-    { href: "/rey", key: "feedback", icon: "pen" },
   ],
 } as const;

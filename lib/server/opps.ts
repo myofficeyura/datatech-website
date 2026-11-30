@@ -270,10 +270,10 @@ Mətnlər Azərbaycan dilində. Cavabın sonunda bu formatda JSON massivi ver:
 export async function publicOpps() {
   const day = today();
   const s = await db().collection(COL).where("status", "==", "live").get();
-  const items = s.docs.map((x) => ({ id: x.id, ...x.data() }) as Opp & { createdAt?: { toMillis(): number } })
+  const items = s.docs.map((x) => ({ id: x.id, ...x.data() }) as Opp & { approved?: boolean; createdAt?: { toMillis(): number } })
     .filter((o) => !o.deadline || o.deadline >= day)
     // 29 Nov: AI axtarışı dayandırıldı (Yura). Saytda yalnız admin əl ilə əlavə etdikləri görünür; AI tapıntıları bazada qalır.
-    .filter((o) => o.source === "admin")
+    .filter((o) => o.source === "admin" || o.approved)
     // Tarixsiz AI tapıntıları 45 gündən sonra göstərilmir.
     .filter((o) => o.deadline || o.source === "admin" || !o.createdAt || Date.now() - o.createdAt.toMillis() < 45 * 864e5)
     .map(({ id, title, org, type, deadline, link, apply, desc, place, online, image, source }) => ({ id, title, org, type, deadline, link: apply || link, page: link, desc, place, online, image: image || "", source }));

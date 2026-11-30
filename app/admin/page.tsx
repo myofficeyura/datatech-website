@@ -78,6 +78,13 @@ function QrTab() {
     await setRecord("links", code, { label: fd.get("label"), target: fd.get("target") || "/", channel: fd.get("channel"), hits: 0, createdAt: new Date().toISOString() });
     (e.target as HTMLFormElement).reset(); reload(); toast("QR yaradıldı");
   };
+  const [showArch, setShowArch] = useState(false);
+  const archive = async (id: string, v: boolean) => {
+    if (v && !confirm("Bu QR siyahıdan silinsin? (Skan sayı arxivdə qalır, link işləməyə davam edir.)")) return;
+    await setRecord("links", id, { archived: v, archivedAt: v ? new Date().toISOString() : null }); reload(); toast(v ? "QR silindi (arxivə)" : "QR geri qaytarıldı");
+  };
+  const arch = (rows || []).filter((r) => r.archived);
+  const shown = (rows || []).filter((r) => Boolean(r.archived) === showArch);
   const total = (rows || []).reduce((s, r) => s + Number(r.hits || 0), 0);
   return (
     <div className="stack">
@@ -93,8 +100,8 @@ function QrTab() {
         </div>
         <button className="btn pri" style={{ alignSelf: "flex-start" }}>QR yarat</button>
       </form>
-      <p><b>Cəmi skan: {total}</b></p>
-      {rows?.sort((a, b) => Number(b.hits || 0) - Number(a.hits || 0)).map((r) => (
+      <p style={{ display: "flex", gap: 12, alignItems: "center" }}><b>Cəmi skan: {total}</b>{arch.length > 0 && <button type="button" className="btn sec sm" onClick={() => setShowArch(!showArch)}>{showArch ? "Aktiv QR-lar" : `Silinənlər (${arch.length})`}</button>}</p>
+      {shown.sort((a, b) => Number(b.hits || 0) - Number(a.hits || 0)).map((r) => (
         <div key={r.id} className="qr-card panel">
           {imgs[r.id] && <img src={imgs[r.id]} alt={`QR ${r.id}`} />}
           <div className="grow" style={{ flex: 1, minWidth: 180 }}>
@@ -102,7 +109,10 @@ function QrTab() {
             <p className="note">{String(r.channel)} · /r/{r.id} → {r.target === "@whatsapp" ? "WhatsApp qrupu" : String(r.target)}</p>
             <p className="num" style={{ fontSize: 22, fontWeight: 700 }}>{Number(r.hits || 0)} <span className="note">skan</span></p>
           </div>
-          {imgs[r.id] && <a className="btn sec sm" href={imgs[r.id]} download={`qr-${r.id}.png`}>PNG yüklə</a>}
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {imgs[r.id] && <a className="btn sec sm" href={imgs[r.id]} download={`qr-${r.id}.png`}>PNG yüklə</a>}
+            <button type="button" className="btn sec sm" onClick={() => archive(r.id, !r.archived)}>{r.archived ? "Geri qaytar" : "Sil"}</button>
+          </div>
         </div>
       ))}
     </div>
@@ -240,7 +250,13 @@ function Admin() {
     </>
   );
 }
-function ListTab({ col, cols }: { col: string; cols: string[] }) { const { rows } = useList(col, [col]); return <Table rows={rows} cols={cols} />; }
+function ListTab({ col, cols }: { col: string; cols: string[] }) {
+  const { rows } = useList(col, [col]);
+  if (col !== "applications" || !rows) return <Table rows={rows} cols={cols} />;
+  // Eyni e-poçtdan təkrar müraciətlər: yalnız sonuncusu göstərilir (hamısı bazada qalır).
+  const seen = new Set<string>(); const uniq = rows.filter((r) => { const k = String(r.email || r.uid || r.id).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  return <>{uniq.length < rows.length && <p className="note">{rows.length - uniq.length} təkrar müraciət gizlədildi (eyni e-poçt). Unikal: {uniq.length}.</p>}<Table rows={uniq} cols={cols} /></>;
+}
 
 export default function Page() {
   const { lang } = useLang();

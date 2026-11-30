@@ -473,6 +473,11 @@ function SetupView({ data, setup, run, busy }: { data: Any | null; setup: Any | 
         ]} />
         <Code text={sheetsScript(site, keys.sheets || "")} rows={8} />
         <p className="note">Tədbir qeydiyyatı/iştirak cədvəllərini də eyni yolla qoşmaq olar: kodun yuxarısındakı SOURCES siyahısına nümunədəki kimi sətir əlavə et. {st.sheets && <>Son sinxron: {fmtT(st.sheets.lastAt)}, {st.sheets.lastRows} sətir.</>}</p>
+        <div style={{ margin: "12px 0", padding: "10px 12px", border: "1px solid var(--line)", borderRadius: 12 }}>
+          <b>Ehtiyat yol (tövsiyə olunur): sayt cədvəli özü oxusun.</b>
+          <p className="note">Apps Script dayansa belə, sayt hər gecə və bu düyməni basanda cədvəli özü oxuyur. Bir dəfəlik: cədvəldə <b>Share</b> → bu e-poçtu <b>Viewer</b> kimi əlavə et (bildiriş göndərmə): <code style={{ userSelect: "all" }}>{setup.serviceEmail || "…"}</code></p>
+          <button className="btn sm" type="button" disabled={busy} onClick={() => run({ action: "sheets_pull" }, "Cədvəl indi sinxron edildi.")}>{busy ? "Oxunur…" : "Cədvəli indi sinxron et"}</button>
+        </div>
         <button className="btn sec sm" type="button" disabled={busy} onClick={() => run({ action: "rotate", source: "sheets" }, "Yeni açar yaradıldı. Kodu yenidən kopyalayıb Apps Script-ə yapışdır.")}>Açarı yenilə</button>
       </section>
 

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { MENTORS, SITE, STATS, TEAM, EVENTS } from "@/lib/data";
+import { MENTORS, SITE, STATS, SUBGROUPS, TEAM, EVENTS } from "@/lib/data";
 import { fmtDate, useLang } from "@/lib/i18n";
 import { CountUp, DateBox, MentorCard, RegButton, SecHead, upcomingEvents } from "@/components/ui";
 import { Icon } from "@/components/Icon";
@@ -9,13 +9,19 @@ export default function Home() {
   const { t, tr, lang } = useLang();
   const next = upcomingEvents()[0];
   const info = EVENTS.find((e) => e.slug === "info-gun");
-  const statItems = ([["members", STATS.members, "+"], ["eventsN", STATS.events, ""], ["faculties", STATS.faculties, ""]] as const).filter(([, v]) => v > 0);
   const az = lang === "az";
+  const statItems: [string, number, string][] = [
+    [az ? "üzv" : "members", STATS.members, "+"],
+    [az ? "info gün iştirakçısı" : "info day attendees", STATS.infoDay, "+"],
+    [az ? "alt qrup" : "sub-groups", STATS.subgroups, ""],
+    [az ? "sənaye mentoru" : "industry mentors", MENTORS.length, ""],
+  ];
   return (
     <>
       <div className="hero">
         <div className="rise">
-          <div className="eyebrow">{az ? "Bakı Mühəndislik Universiteti · AI & Data Science" : "Baku Engineering University · AI & Data Science"}</div>
+          <div className="award"><Icon name="trophy" size={16} />{az ? `BMU icmalar seçimi 2026: ${STATS.communities} icma arasında 1-ci yer` : `BEU community selection 2026: 1st of ${STATS.communities}`}</div>
+          <div className="eyebrow" style={{ marginTop: 18 }}>{az ? "Bakı Mühəndislik Universiteti · AI & Data Science" : "Baku Engineering University · AI & Data Science"}</div>
           <h1 style={{ marginTop: 14 }}>
             {az ? <>Datanı oxu.<br />AI ilə qur.<br /><em>BMU-da birlikdə.</em></> : <>Read the data.<br />Build with AI.<br /><em>Together at BEU.</em></>}
           </h1>
@@ -31,6 +37,16 @@ export default function Home() {
             <span><b className="num" style={{ color: "var(--fg)" }}>{STATS.members}+</b> {az ? "tələbə artıq bizimlədir" : "students already joined"}</span>
           </div>}
         </div>
+        {!next && (
+          <article className="panel hero-card glow-card rise" style={{ animationDelay: ".12s" }}>
+            <span className="tag">{az ? "Rəqəmlərlə DataTech" : "DataTech in numbers"}</span>
+            <div className="mini-stats">
+              {statItems.map(([k, v, suf]) => <div key={k}><b className="num"><CountUp to={v} />{suf}</b><span>{k}</span></div>)}
+            </div>
+            <p className="muted" style={{ fontSize: 14 }}>{az ? `16 noyabr 2026-da quruldu, 28 noyabrda ${STATS.communities} icma arasında 1-ci yeri tutdu.` : `Founded on 16 November 2026, placed 1st among ${STATS.communities} communities on 28 November.`}</p>
+            <Link className="btn pri" href="/qosul" style={{ width: "100%" }}>{t("join")}<Icon name="arrow" size={18} /></Link>
+          </article>
+        )}
         {next && (
           <article className="panel hero-card rise" style={{ animationDelay: ".12s" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><span className="tag">{t("nextEvent")}</span></div>
@@ -48,9 +64,23 @@ export default function Home() {
         )}
       </div>
 
-      {statItems.length > 0 && <div className="stats">
-        {statItems.map(([k, v, suf]) => <div key={k} className="panel stat"><div className="num"><CountUp to={v} />{suf && <small>{suf}</small>}</div><p>{t(k)}</p></div>)}
+      {next && <div className="stats">
+        {statItems.map(([k, v, suf]) => <div key={k} className="panel stat"><div className="num"><CountUp to={v} />{suf && <small>{suf}</small>}</div><p>{k}</p></div>)}
       </div>}
+
+      <section>
+        <SecHead eyebrow={az ? "Alt qruplar" : "Sub-groups"} title={az ? "Öz yolunu seç" : "Pick your track"} href="/komanda" linkText={t("seeAll")} />
+        <div className="tracks">
+          {SUBGROUPS.map((g, i) => { const lead = TEAM.find((m) => m.id === g.lead); return (
+            <Link key={g.id} href="/komanda#alt-qruplar" className="panel track" style={{ textDecoration: "none", animationDelay: `${i * 0.05}s` }}>
+              <span className="track-n num">0{i + 1}</span>
+              <b>{tr(g.name)}</b>
+              <p>{tr(g.about)}</p>
+              {lead && <span className="track-lead"><img src={lead.photo} alt="" width={26} height={26} />{lead.name}</span>}
+            </Link>
+          ); })}
+        </div>
+      </section>
 
       <section>
         <SecHead eyebrow={t("about")} title={az ? "Nə edirik" : "What we do"} href="/haqqimizda" linkText={t("seeAll")} />

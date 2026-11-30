@@ -6,6 +6,7 @@ import { aiReady, analyseChat } from "./ai";
 import { publishRating } from "./rating";
 import { rebuildChatScore } from "./rebuild";
 import { rollupSite } from "./site";
+import { pullMemberSheet } from "./sheetPull";
 import { fetchInstagram, fetchTiktok, socialError } from "./social";
 
 export async function runDaily(by: string) {
@@ -14,6 +15,7 @@ export async function runDaily(by: string) {
     try { results[name] = await fn(); } catch (e) { results[name] = { error: String((e as Error)?.message || e).slice(0, 300) }; if (name === "instagram" || name === "tiktok") await socialError(name, e); }
   };
   const today = baku(Date.now()).day; const month = today.slice(0, 7);
+  await step("sheets", () => pullMemberSheet());
   await step("site", () => rollupSite());
   await step("score", async () => {
     const r: Record<string, unknown> = { [month]: await rebuildChatScore(month), [`discord ${month}`]: await rebuildChatScore(month, "discord") };

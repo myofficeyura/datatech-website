@@ -204,8 +204,13 @@ type RowsEvent = { type: "rows"; kind?: string; sheet?: string; headers?: unknow
 const toIso = (v: string) => {
   if (!v) return "";
   if (/^\d{4}-\d{2}-\d{2}T/.test(v)) return v;
-  const m = v.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?/); // 27.11.2026 16:28:03 (Bakı)
-  if (m) return new Date(`${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}T${m[4].padStart(2, "0")}:${m[5]}:${m[6] || "00"}+04:00`).toISOString();
+  const m = v.match(/^(\d{1,2})([./])(\d{1,2})[./](\d{4})[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?/); // 27.11.2026 16:28:03 və ya 11/27/2026 17:03:28 (Bakı)
+  if (m) {
+    let dd = m[1], mm = m[3];
+    if (m[2] === "/" && Number(m[3]) > 12 || (m[2] === "/" && Number(m[1]) <= 12 && Number(m[3]) <= 12)) { dd = m[3]; mm = m[1]; }
+    const t = Date.parse(`${m[4]}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}T${m[5].padStart(2, "0")}:${m[6]}:${m[7] || "00"}+04:00`);
+    if (Number.isFinite(t)) return new Date(t).toISOString();
+  }
   const t = Date.parse(v); return Number.isFinite(t) ? new Date(t).toISOString() : "";
 };
 

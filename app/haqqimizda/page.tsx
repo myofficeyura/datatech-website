@@ -14,6 +14,7 @@ export default function About() {
         lead={az ? "Bakı Mühəndislik Universitetinin süni intellekt və data elmi tələbə icması. 16 noyabr 2026-da qurulub." : "The AI and data science student community of Baku Engineering University, founded on 16 November 2026."} />
       <div className="grid2">
         <div className="panel box stack">
+          <div className="award" style={{ alignSelf: "flex-start" }}><Icon name="trophy" size={16} />{az ? `28 noyabr 2026: ${STATS.communities} icma arasında 1-ci yer` : `28 Nov 2026: 1st among ${STATS.communities} communities`}</div>
           <h3 style={{ fontSize: 20 }}>{az ? "Missiyamız" : "Our mission"}</h3>
           <p className="muted">{az
             ? "BMU-da data və AI ilə maraqlanan hər tələbəyə öyrənmək, sınamaq və öz işini göstərmək üçün yer yaratmaq. Biz nəzəriyyədən çox real layihəyə, tək öyrənməkdən çox birlikdə qurmağa inanırıq."
@@ -22,7 +23,7 @@ export default function About() {
         <div className="panel box stack">
           <h3 style={{ fontSize: 20 }}>{az ? "Rəqəmlərlə" : "In numbers"}</h3>
           <div className="list">
-            {([[az ? "Üzv" : "Members", STATS.members, "+"], [az ? "Keçirilən tədbir" : "Events held", STATS.events, ""], [az ? "Fakültə" : "Faculties", STATS.faculties, ""], [az ? "Orta rəy" : "Avg rating", STATS.rating, " ★"]] as const).filter(([, n]) => n > 0).map(([k, n, suf]) => [k, `${n}${suf}`]).map(([k, v]) => (
+            {([[az ? "Üzv" : "Members", STATS.members, "+"], [az ? "İnfo gün iştirakçısı" : "Info day attendees", STATS.infoDay, "+"], [az ? "Alt qrup" : "Sub-groups", STATS.subgroups, ""], [az ? "Keçirilən tədbir" : "Events held", STATS.events, ""], [az ? "Orta rəy" : "Avg rating", STATS.rating, " ★"]] as const).filter(([, n]) => n > 0).map(([k, n, suf]) => [k, `${n}${suf}`]).map(([k, v]) => (
               <div className="row" key={String(k)}><div className="grow"><b>{k}</b></div><span className="pts">{v}</span></div>
             ))}
           </div>

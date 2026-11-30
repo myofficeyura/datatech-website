@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { fb } from "@/lib/firebase";
 
-type Opp = { id: string; title: string; org: string; type: string; deadline: string; link: string; desc: string; place: string; online: boolean; image?: string; status: string; source: string; createdAt: number };
+type Opp = { id: string; title: string; org: string; type: string; deadline: string; link: string; desc: string; place: string; online: boolean; image?: string; status: string; source: string; approved?: boolean; createdAt: number };
 const TYPES = ["yarış", "hakaton", "təlim", "təcrübə", "könüllülük", "təqaüd", "tədbir"];
 const ST: Record<string, string> = { live: "Saytda", hidden: "Gizli", expired: "Arxiv (vaxtı keçib)", pending: "Gözləyir" };
 const EMPTY = { title: "", org: "", type: "yarış", deadline: "", link: "", desc: "", place: "", online: false, image: "" };
@@ -49,8 +49,11 @@ export function OppsTab() {
     setMsg(`${r.checked} fürsət yoxlandı, ${r.removed} arxivə çıxarıldı (silinmədi).` + (r.why?.length ? ` · ${r.why.join(" | ")}` : "")); load();
   };
 
-  const list = (items || []).filter((o) => view === "all" || o.status === view);
-  const n = (s: string) => (items || []).filter((o) => o.status === s).length;
+  // AI tapıntıları admin "Saytda göstər" deməyincə saytda görünmür, ona görə burada da "Gizli" sayılır.
+  const today = new Date(Date.now() + 4 * 36e5).toISOString().slice(0, 10);
+  const eff = (o: Opp) => (o.status !== "live" ? o.status : o.deadline && o.deadline < today ? "expired" : o.source === "ai" && !o.approved ? "hidden" : "live");
+  const list = (items || []).filter((o) => view === "all" || eff(o) === view);
+  const n = (s: string) => (items || []).filter((o) => eff(o) === s).length;
   return (
     <div className="stack">
       <section className="panel box a-card">
@@ -86,11 +89,11 @@ export function OppsTab() {
             <tbody>{list.map((o) => (
               <tr key={o.id}>
                 <td><a href={o.link} target="_blank" rel="noreferrer"><b>{o.title}</b></a><br /><span className="note">{o.org}{o.place ? ` · ${o.place}` : ""}</span></td>
-                <td>{o.type}</td><td>{o.deadline || "—"}</td><td>{o.source === "ai" ? "AI" : "Admin"}</td><td>{ST[o.status] || o.status}</td>
+                <td>{o.type}</td><td>{o.deadline || "—"}</td><td>{o.source === "ai" ? "AI" : "Admin"}</td><td>{ST[eff(o)] || eff(o)}</td>
                 <td style={{ whiteSpace: "nowrap" }}>
                   <button className="btn sec sm" type="button" onClick={() => { setEdit(o.id); setF({ title: o.title, org: o.org, type: o.type, deadline: o.deadline, link: o.link, desc: o.desc, place: o.place, online: o.online, image: o.image || "" }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Düzəlt</button>{" "}
-                  {o.status === "live" && <button className="btn sec sm" type="button" onClick={() => status(o.id, "hidden")}>Gizlət</button>}
-                  {o.status === "hidden" && <button className="btn sec sm" type="button" onClick={() => status(o.id, "live")}>Saytda göstər</button>}
+                  {eff(o) === "live" && <button className="btn sec sm" type="button" onClick={() => status(o.id, "hidden")}>Gizlət</button>}
+                  {eff(o) === "hidden" && <button className="btn sec sm" type="button" onClick={() => status(o.id, "live")}>Saytda göstər</button>}
                 </td>
               </tr>
             ))}</tbody></table></div>
