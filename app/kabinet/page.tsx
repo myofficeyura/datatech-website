@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BADGES, EVENTS } from "@/lib/data";
+import { BADGES, EVENTS, SUBGROUPS, TEAM } from "@/lib/data";
+import { fb } from "@/lib/firebase";
 import { fmtDate, useLang } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { firebaseEnabled } from "@/lib/firebase";
@@ -113,8 +114,42 @@ function Cabinet() {
           </div>
         </div>
       </div>
+      <MyGroups />
       <DeleteAccount />
     </>
+  );
+}
+
+/** Üzvün alt qrupları: üzv formasındakı cavabdan avtomatik gəlir. */
+function MyGroups() {
+  const { user } = useAuth();
+  const { lang, tr } = useLang();
+  const az = lang === "az";
+  const [d, setD] = useState<{ groups: string[]; inForm: boolean } | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      const token = await fb()?.auth.currentUser?.getIdToken().catch(() => "");
+      const r = await fetch("/api/account/groups", { headers: { authorization: `Bearer ${token || ""}` }, cache: "no-store" }).catch(() => null);
+      setD(r && r.ok ? await r.json() : { groups: [], inForm: false });
+    })();
+  }, [user]);
+  if (!user || !d) return null;
+  const mine = SUBGROUPS.filter((g) => d.groups.includes(g.id));
+  return (
+    <section className="panel box" style={{ marginTop: 16 }}>
+      <h3>{az ? "Alt qrupların" : "Your sub-groups"}</h3>
+      {mine.length ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+          {mine.map((g) => { const lead = TEAM.find((m) => m.id === g.lead); return <span key={g.id} className="tag">{tr(g.name)}{lead ? ` · ${lead.name}` : ""}</span>; })}
+        </div>
+      ) : (
+        <p className="note" style={{ marginTop: 8 }}>{d.inForm
+          ? (az ? "Hələ alt qrup seçməmisən. Üzv formasını eyni BMU e-poçtu ilə yenidən doldur və qruplarını seç." : "You have not picked a sub-group yet. Refill the member form with the same BEU email.")
+          : (az ? "Üzv formasında səni tapmadıq. Formu bu BMU e-poçtu ilə doldur, qrupların burada avtomatik görünəcək." : "We could not find you in the member form. Fill it with this BEU email.")}</p>
+      )}
+      <p className="note" style={{ marginTop: 8 }}><a href="https://forms.gle/A5iUTZgXbGHLVQ5W9" target="_blank" rel="noopener noreferrer">{az ? "Üzv formasını aç →" : "Open the member form →"}</a></p>
+    </section>
   );
 }
 

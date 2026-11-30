@@ -372,6 +372,7 @@ function MembersView({ d }: { d: Any }) {
         <Card title="Fakültə"><HBars data={m.faculty} /></Card>
         <Card title="Kurs"><HBars data={m.year} /></Card>
         <Card title="Python/data səviyyəsi"><HBars data={m.level} /></Card>
+        {m.groups?.length > 0 && <Card title="Alt qruplar (formadan)"><HBars data={m.groups} /></Card>}
       </div>
       <div className="a-grid2">
         <Card title="İxtisas"><HBars data={m.major} max={15} /></Card>

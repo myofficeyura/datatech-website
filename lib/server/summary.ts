@@ -8,6 +8,8 @@ import { aiReady } from "./ai";
 
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : typeof v === "string" ? Date.parse(v) || null : null);
 const tally = (vals: string[]) => { const m = new Map<string, number>(); for (const v of vals) { const k = (v || "").trim(); if (k) m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+import { groupIds } from "@/lib/subgroups";
+const GROUP_NAMES: Record<string, string> = { baslangic: "Başlanğıc", analitika: "Data Analitika", ml: "Machine Learning", genai: "Generative AI və LLM", yaris: "Yarış komandası" };
 const splitTally = (vals: string[]) => tally(vals.flatMap((v) => (v || "").split(/[,;]\s*/)));
 
 let cache: { at: number; data: unknown } | null = null;
@@ -115,7 +117,7 @@ export async function buildSummary(force = false) {
       new7: joinedMs.filter((t) => now - t < 7 * 864e5).length, new30: joinedMs.filter((t) => now - t < 30 * 864e5).length,
       before, days: DAYS.map((day) => [day, perDay.get(day) || 0] as [string, number]),
       faculty: tally(roster.map((r) => r.faculty)), year: tally(roster.map((r) => r.year)), level: tally(roster.map((r) => r.level || "")),
-      major: tally(roster.map((r) => r.major || "")).slice(0, 15), interests: splitTally(roster.map((r) => r.interests || "")).slice(0, 15), heard: splitTally(roster.map((r) => r.heard || "")).slice(0, 12),
+      major: tally(roster.map((r) => r.major || "")).slice(0, 15), interests: splitTally(roster.map((r) => r.interests || "")).slice(0, 15), heard: splitTally(roster.map((r) => r.heard || "")).slice(0, 12), groups: tally(roster.flatMap((r) => groupIds(r.groups || "").map((id) => GROUP_NAMES[id] || id))),
       withInstagram: roster.filter((r) => r.instagram).length, withLinkedin: roster.filter((r) => r.linkedin).length, withGithub: roster.filter((r) => r.github).length,
       siteAccounts: usersCount,
       latest: [...roster].sort((a, b) => (Date.parse(b.joined || "") || 0) - (Date.parse(a.joined || "") || 0)).slice(0, 10).map((r) => ({ name: r.name, faculty: r.faculty, year: r.year, joined: r.joined })),

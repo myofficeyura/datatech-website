@@ -102,7 +102,7 @@ export const normUser = (s: string) => (s || "").trim().replace(/^@/, "").replac
 
 export type RosterRow = { email: string; name: string; phone: string; waName: string; faculty: string; year: string; instagram: string; tiktok: string; linkedin: string; github: string; kaggle: string; joined: string;
   /** Formun əlavə sahələri (avtomatik sinxronda doldurulur). */
-  major?: string; level?: string; interests?: string; heard?: string; discord?: string };
+  major?: string; level?: string; interests?: string; heard?: string; discord?: string; groups?: string };
 
 /** CSV oxuyucu (dırnaqlı sahələr, vergül və ya nöqtəli vergül). */
 export function parseCsv(text: string): string[][] {
@@ -133,7 +133,7 @@ export function parseRosterRows(head: string[], rows: string[][]): RosterRow[] {
     ts: find("timestamp", "vaxt", "zaman"), name: find("ad və soyad", "ad ve soyad", "name"), email: find("bmu e-poçt", "e-poçt", "email"),
     phone: find("whatsapp nömrə"), waName: find("whatsapp-da ad"), faculty: find("fakültə"), year: find("kurs"),
     ig: find("instagram"), tt: find("tiktok"), li: find("linkedin"), gh: find("github"), kg: find("kaggle"),
-    major: find("ixtisas"), level: find("səviyyə"), interests: find("maraqlandır"), heard: find("xəbər tut"), dc: find("discord"),
+    major: find("ixtisas"), level: find("səviyyə"), interests: find("maraqlandır"), heard: find("xəbər tut"), dc: find("discord"), groups: find("alt qrup"),
   };
   const g = (r: string[], i: number) => (i >= 0 ? String(r[i] ?? "").trim() : "");
   const byEmail = new Map<string, RosterRow>();
@@ -145,7 +145,7 @@ export function parseRosterRows(head: string[], rows: string[][]): RosterRow[] {
       email, name: g(r, ix.name), phone: normPhone(g(r, ix.phone)), waName: g(r, ix.waName), faculty: g(r, ix.faculty), year: g(r, ix.year),
       instagram: u(g(r, ix.ig)), tiktok: u(g(r, ix.tt)), linkedin: none(g(r, ix.li)) ? "" : g(r, ix.li).toLowerCase().replace(/^.*linkedin\.com\/in\//, "").replace(/\/.*$/, ""),
       github: u(g(r, ix.gh)), kaggle: u(g(r, ix.kg)), joined: g(r, ix.ts),
-      major: g(r, ix.major), level: g(r, ix.level), interests: g(r, ix.interests), heard: g(r, ix.heard), discord: u(g(r, ix.dc)),
+      major: g(r, ix.major), level: g(r, ix.level), interests: g(r, ix.interests), heard: g(r, ix.heard), discord: u(g(r, ix.dc)), groups: g(r, ix.groups),
     });
   }
   return [...byEmail.values()];

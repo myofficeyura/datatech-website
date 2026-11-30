@@ -222,7 +222,7 @@ export async function ingestSheets(events: RowsEvent[]) {
   return { added, updated, rows: total };
 }
 
-const ROSTER_KEYS: (keyof RosterRow)[] = ["name", "phone", "waName", "faculty", "year", "instagram", "tiktok", "linkedin", "github", "kaggle", "joined", "major", "level", "interests", "heard", "discord"];
+const ROSTER_KEYS: (keyof RosterRow)[] = ["name", "phone", "waName", "faculty", "year", "instagram", "tiktok", "linkedin", "github", "kaggle", "joined", "major", "level", "interests", "heard", "discord", "groups"];
 
 async function upsertRoster(d: Firestore, list: RosterRow[]) {
   let added = 0, updated = 0;
