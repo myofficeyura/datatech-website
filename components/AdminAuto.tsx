@@ -15,7 +15,7 @@ type View = "overview" | "chat" | "members" | "social" | "setup";
 const PROJECT = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "datatech-3b616";
 const fmtN = (n: number) => (Number(n) || 0).toLocaleString("az");
 const dm = (day: string) => day.slice(5).split("-").reverse().join(".");
-const fmtT = (ms?: number | null) => (ms ? new Date(ms).toLocaleString("az", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+const fmtT = (ms?: number | null) => (ms ? new Date(ms).toLocaleString("ru-RU", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 function ago(ms?: number | null) {
   if (!ms) return "heç vaxt";
   const s = (Date.now() - ms) / 1000;

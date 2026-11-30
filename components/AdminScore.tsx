@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "@/components/DateField";
 // Aktivlik reytinqi (admin): bütün mənbələrdən siqnal yığır, lib/score.ts ilə aylıq balı hesablayır,
 // ayın qalibini göstərir və nəticəni `scores/{YYYY-MM}` arxivinə yazır. Xam data heç vaxt silinmir.
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -172,7 +173,7 @@ function Ranking({ month, calc, open, setOpen, onArchive, onCsv, archivedAt }: {
             <button className="btn sm" type="button" onClick={onArchive} title="Nəticəni aylıq arxivə yazır (silinmir)">{archivedAt ? "Arxivi yenilə" : "Ayı arxivlə"}</button>
           </span>
         </h3>
-        {archivedAt && <p className="note">Son arxiv: {archivedAt.toLocaleString("az", { timeZone: "Asia/Baku" })}</p>}
+        {archivedAt && <p className="note">Son arxiv: {archivedAt.toLocaleString("ru-RU", { timeZone: "Asia/Baku" })}</p>}
         <div className="tablewrap"><table className="table sc-table">
           <thead><tr><th>#</th><th>Üzv</th><th>Bal</th><th title="Keçən ayla müqayisə">±</th>{CHANNELS.map((c) => <th key={c.id} title={`${c.az} (maks. ${c.weight})`}>{c.az.split(" ")[0]}</th>)}<th title={`GitHub/Kaggle, maks. +${BONUS_MAX}`}>Bonus</th><th title={`Ayın hər həftəsi aktiv: ×${STREAK_MULT}`}>Hər həftə</th><th>Gün</th></tr></thead>
           <tbody>{calc.now.map((r, i) => {
@@ -341,7 +342,7 @@ function ImportPanel({ data, onSaved }: { data: Data; onSaved: (msg: string) => 
           <div className="tablewrap"><table className="table"><thead><tr><th>Tarix</th><th>Mənbə</th><th>Fayl</th><th>Dövr</th><th>Qeyd</th><th>Tanınmayan</th><th></th></tr></thead>
             <tbody>{[...data.imports].sort((a, b) => (toDate(b.createdAt)?.getTime() || 0) - (toDate(a.createdAt)?.getTime() || 0)).map((i) => (
               <tr key={i.id} style={{ opacity: i.active === false ? 0.5 : 1 }}>
-                <td>{toDate(i.createdAt)?.toLocaleString("az", { timeZone: "Asia/Baku" })}</td><td>{String(i.source)}</td>
+                <td>{toDate(i.createdAt)?.toLocaleString("ru-RU", { timeZone: "Asia/Baku" })}</td><td>{String(i.source)}</td>
                 <td>{String(i.file)}{Number(i.parts) > 1 ? ` (${i.part}/${i.parts})` : ""}</td><td>{i.from ? `${i.from} – ${i.to}` : ""}</td>
                 <td className="num">{((i.signals as Signal[]) || []).length}</td><td className="num">{((i.unknown as string[]) || []).length}</td>
                 <td><button className="btn sec sm" type="button" onClick={() => toggle(i)}>{i.active === false ? "Qaytar" : "Hesablamadan çıxar"}</button></td>
@@ -375,7 +376,7 @@ function CheckinPanel({ data, onSaved }: { data: Data; onSaved: () => void }) {
         <div className="a-bar" style={{ flexWrap: "wrap" }}>
           <input className="input" placeholder="Ad: məs. Python dərsi 3" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} style={{ maxWidth: 280 }} />
           <select className="input" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} style={{ maxWidth: 140 }}><option value="event">Tədbir</option><option value="lesson">Dərs</option></select>
-          <input className="input" type="date" value={f.day} onChange={(e) => setF({ ...f, day: e.target.value })} style={{ maxWidth: 170 }} />
+          <DateField value={f.day} onChange={(v) => setF({ ...f, day: v })} style={{ maxWidth: 170 }} />
           <input className="input" type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} style={{ maxWidth: 120 }} />
           <button className="btn" type="button" onClick={create} disabled={!f.title.trim()}>QR yarat</button>
         </div>

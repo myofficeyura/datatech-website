@@ -17,7 +17,7 @@ const TYPE_AZ: Record<string, string> = {
 const FORM_AZ: Record<string, string> = { applications: "Qoşulma müraciəti", messages: "Əlaqə mesajı", feedback: "Rəy", bookings: "Mentor görüşü", projects: "Layihə", teamPosts: "Komanda axtar" };
 
 const fmtN = (n: number) => n.toLocaleString("az");
-const fmtT = (d: Date | null) => (d ? d.toLocaleString("az", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
+const fmtT = (d: Date | null) => (d ? d.toLocaleString("ru-RU", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 const uniq = (a: Ev[], k: keyof Ev) => new Set(a.map((e) => e[k])).size;
 function countBy(a: Ev[], f: (e: Ev) => string | undefined | null, uniqueBy?: keyof Ev) {
   const m = new Map<string, Set<unknown> | number>();

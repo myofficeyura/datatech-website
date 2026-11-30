@@ -1,4 +1,5 @@
 "use client";
+import { DateField } from "@/components/DateField";
 // Admin: Fürsətlər. AI hər gecə tapır; burada əl ilə əlavə etmək, düzəltmək, gizlətmək və axtarışı indi işə salmaq olur.
 import { useEffect, useState } from "react";
 import { fb } from "@/lib/firebase";
@@ -67,7 +68,7 @@ export function OppsTab() {
           <input className="input" placeholder="Ad *" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
           <input className="input" placeholder="Təşkilatçı" value={f.org} onChange={(e) => setF({ ...f, org: e.target.value })} />
           <select className="input" value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select>
-          <label className="note" style={{ display: "flex", flexDirection: "column", gap: 4 }}>Son qeydiyyat tarixi<input className="input" type="date" value={f.deadline} onChange={(e) => setF({ ...f, deadline: e.target.value })} /></label>
+          <label className="note" style={{ display: "flex", flexDirection: "column", gap: 4 }}>Son qeydiyyat tarixi<DateField value={f.deadline} onChange={(v) => setF({ ...f, deadline: v })} /></label>
           <input className="input" placeholder="Qeydiyyat linki (https://…) *" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} />
           <input className="input" placeholder="Şəkil linki (boş qalsa, səhifədən özü tapır)" value={f.image} onChange={(e) => setF({ ...f, image: e.target.value })} />
           <input className="input" placeholder="Yer: Bakı / onlayn" value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
@@ -89,7 +90,7 @@ export function OppsTab() {
             <tbody>{list.map((o) => (
               <tr key={o.id}>
                 <td><a href={o.link} target="_blank" rel="noreferrer"><b>{o.title}</b></a><br /><span className="note">{o.org}{o.place ? ` · ${o.place}` : ""}</span></td>
-                <td>{o.type}</td><td>{o.deadline || "—"}</td><td>{o.source === "ai" ? "AI" : "Admin"}</td><td>{ST[eff(o)] || eff(o)}</td>
+                <td>{o.type}</td><td>{o.deadline ? o.deadline.split("-").reverse().join(".") : "—"}</td><td>{o.source === "ai" ? "AI" : "Admin"}</td><td>{ST[eff(o)] || eff(o)}</td>
                 <td style={{ whiteSpace: "nowrap" }}>
                   <button className="btn sec sm" type="button" onClick={() => { setEdit(o.id); setF({ title: o.title, org: o.org, type: o.type, deadline: o.deadline, link: o.link, desc: o.desc, place: o.place, online: o.online, image: o.image || "" }); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Düzəlt</button>{" "}
                   {eff(o) === "live" && <button className="btn sec sm" type="button" onClick={() => status(o.id, "hidden")}>Gizlət</button>}

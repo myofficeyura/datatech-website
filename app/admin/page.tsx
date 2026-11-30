@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import { DateField } from "@/components/DateField";
 import { BADGES, EVENTS } from "@/lib/data";
 import { useLang } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
@@ -22,7 +23,7 @@ type Tab = (typeof TABS)[number][0];
 function Table({ rows, cols }: { rows: Rec[] | null; cols: string[] }) {
   if (!rows) return <p className="note">Yüklənir…</p>;
   if (!rows.length) return <p className="note">Hələ heç nə yoxdur.</p>;
-  const fmt = (v: unknown) => { const d = toDate(v); if (d && typeof v !== "string") return d.toLocaleString("az"); if (typeof v === "boolean") return v ? "bəli" : "xeyr"; return v == null ? "" : String(v); };
+  const fmt = (v: unknown) => { const d = toDate(v); if (d && typeof v !== "string") return d.toLocaleString("ru-RU"); if (typeof v === "boolean") return v ? "bəli" : "xeyr"; return v == null ? "" : String(v); };
   const csv = () => {
     const lines = [cols.join(","), ...rows.map((r) => cols.map((c) => `"${fmt(r[c]).replace(/"/g, '""')}"`).join(","))];
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv" })); a.download = "datatech.csv"; a.click();
@@ -167,7 +168,7 @@ function CertTab() {
         <div className="grid3">
           <div className="field-row"><label htmlFor="c-uid">Üzv</label><select className="input" id="c-uid" name="uid" required>{members?.map((r) => <option key={r.id} value={r.id}>{String(r.name)}</option>)}</select></div>
           <div className="field-row"><label htmlFor="c-title">Ad</label><input className="input" id="c-title" name="title" placeholder="Python ilə data analizi: Giriş" required /></div>
-          <div className="field-row"><label htmlFor="c-date">Tarix</label><input className="input" id="c-date" name="date" type="date" required /></div>
+          <div className="field-row"><label htmlFor="c-date">Tarix</label><DateField id="c-date" name="date" required /></div>
         </div>
         <button className="btn pri" style={{ alignSelf: "flex-start" }}>Sertifikat ver</button>
       </form>
@@ -208,7 +209,7 @@ function CareersTab() {
         </div>
         <div className="grid3">
           <div className="field-row"><label htmlFor="k-kind">Növ</label><select className="input" id="k-kind" name="kind">{["Təcrübə", "İş", "Təqaüd", "Proqram"].map((x) => <option key={x}>{x}</option>)}</select></div>
-          <div className="field-row"><label htmlFor="k-deadline">Son tarix</label><input className="input" id="k-deadline" name="deadline" type="date" /></div>
+          <div className="field-row"><label htmlFor="k-deadline">Son tarix</label><DateField id="k-deadline" name="deadline" /></div>
           <div className="field-row"><label htmlFor="k-url">Link</label><input className="input" id="k-url" name="url" type="url" required /></div>
         </div>
         <button className="btn pri" style={{ alignSelf: "flex-start" }}>Elan əlavə et</button>

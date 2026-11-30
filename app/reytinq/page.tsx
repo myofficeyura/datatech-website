@@ -17,7 +17,7 @@ export default function Rating() {
   const [meta, setMeta] = useState<{ month?: string; at?: string; prevMonth?: string; prevTop?: { name: string; total: number }[] }>({});
   useEffect(() => { if (firebaseEnabled) getRecord("stats", "rating").then((d) => d && setMeta(d as typeof meta)).catch(() => {}); }, []);
   const az = lang === "az";
-  const upd = meta.at ? new Date(meta.at).toLocaleString("az", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  const upd = meta.at ? new Date(meta.at).toLocaleString("ru-RU", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
   return (
     <>
       <PageHead eyebrow={t("rating")} title={az ? `Ayın ən aktivləri${meta.month ? `: ${mName(meta.month)}` : ""}` : "Most active this month"}
