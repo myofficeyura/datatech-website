@@ -17,6 +17,13 @@ export function Chat() {
   const inp = useRef<HTMLInputElement>(null);
   useEffect(() => { box.current?.scrollTo(0, 1e6); }, [msgs, busy]);
   useEffect(() => { if (open) inp.current?.focus(); }, [open]);
+  // Telefonda aşağı scroll edəndə düymə gizlənir ki, mətnin üstünü örtməsin; yuxarı scroll-da qayıdır.
+  const [hide, setHide] = useState(false);
+  useEffect(() => {
+    let y = scrollY;
+    const on = () => { const d = scrollY - y; if (Math.abs(d) > 6) { setHide(d > 0 && scrollY > 120); y = scrollY; } };
+    addEventListener("scroll", on, { passive: true }); return () => removeEventListener("scroll", on);
+  }, []);
 
   const hello = lang === "az" ? "Salam! DataTech, tədbirlər, qoşulmaq və ya data/AI haqqında soruş." : "Hi! Ask about DataTech, events, joining, or data/AI.";
   const sugg = lang === "az" ? ["Necə qoşulum?", "Növbəti tədbir nə vaxtdır?", "Xallar necə hesablanır?"] : ["How do I join?", "When is the next event?", "How do points work?"];
@@ -39,7 +46,7 @@ export function Chat() {
 
   return (
     <>
-      <button className="ai" type="button" onClick={() => setOpen((o) => !o)} aria-label="AI köməkçi" aria-expanded={open}><Icon name={open ? "x" : "spark"} /></button>
+      <button className={"ai" + (hide && !open ? " hide" : "")} type="button" onClick={() => setOpen((o) => !o)} aria-label="AI köməkçi" aria-expanded={open}><Icon name={open ? "x" : "spark"} /></button>
       <div className="chat" hidden={!open} role="dialog" aria-label="DataTech köməkçi">
         <header>
           <div className="lb-av" style={{ background: "var(--blue)", color: "#fff" }}><Icon name="spark" size={18} /></div>
