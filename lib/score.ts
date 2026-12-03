@@ -9,8 +9,8 @@ export const CHANNELS: { id: Channel; az: string; weight: number; target: number
   { id: "events",   az: "Tədbir iştirakı",      weight: 20, target: 30, how: "Check-in 10, vaxtında gəlmək +2, qeydiyyat 2" },
   { id: "lessons",  az: "Dərslərdə davamlılıq", weight: 20, target: 40, how: "Dərsə gəlmək 10, tapşırıq 5" },
   { id: "contrib",  az: "Töhfə",                weight: 15, target: 40, how: "Layihə 30, yarış 15, könüllülük 15, quiz düz cavab 2, rəy/form 3" },
-  { id: "whatsapp", az: "Söhbət (WhatsApp + Discord)", weight: 10, target: 60, how: "Mənalı mesaj 1, qısa mesaj 0.3; gündə maks. 10 xal" },
-  { id: "web",      az: "Sayt",                 weight: 10, target: 30, how: "Aktiv gün 2, çatbot sualı 0.5, səhifə baxışı 0.2 (gündə maks. 4)" },
+  { id: "whatsapp", az: "Söhbət (WhatsApp + Discord)", weight: 10, target: 60, how: "Mənalı mesaj 1 (qısa \"ok\", \"+\", stiker sayılmır); gündə maks. 10 xal" },
+  { id: "web",      az: "Sayt",                 weight: 10, target: 30, how: "Sayta girdiyin hər gün 2 (ayda 15 günə qədər), çatbot sualı 0.5" },
   { id: "social",   az: "Instagram və TikTok",  weight: 10, target: 20, how: "Şərh 2, paylaşma 3, DataTech-i tag/mention 5" },
   { id: "linkedin", az: "LinkedIn",             weight: 5,  target: 16, how: "Şərh 2, repost 4, DataTech-i qeyd edən post 8" },
   { id: "referral", az: "Dəvət",                weight: 10, target: 20, how: "Gətirdiyi və həmin ay aktiv olan hər üzv 10" },
@@ -27,8 +27,8 @@ export const KIND_POINTS: Record<string, number> = {
   checkin: 10, ontime: 2, register: 2,
   lesson: 10, homework: 5,
   project: 30, contest: 15, volunteer: 15, quiz_correct: 2, feedback: 3, form: 3,
-  wa_msg: 1, wa_short: 0.3,
-  web_day: 2, chat: 0.5, page_view: 0.2,
+  wa_msg: 1, wa_short: 0, // 03.12.2026: qısa mesajlar bal vermir
+  web_day: 2, chat: 0.5, page_view: 0, // 03.12.2026: səhifə baxışı bal vermir (yeniləməklə şişirtmək olurdu)
   comment: 2, share: 3, mention: 5, tag: 5,
   li_comment: 2, li_repost: 4, li_post: 8,
   referral_active: 10,
@@ -175,11 +175,27 @@ export function makeMatcher(roster: RosterRow[], aliases: Map<string, string> = 
     for (const n of [r.waName, r.name]) if (n) name.set(normName(n), r.email);
     for (const [p, u] of [["ig", r.instagram], ["tt", r.tiktok], ["li", r.linkedin], ["gh", r.github], ["kg", r.kaggle], ["dc", r.discord]]) if (u) user.set(`${p}:${u}`, r.email);
   }
+  // Ad tam düz gəlməyəndə: hərfləri sadələşdirib (ə→e, ş→s...) sözlərə görə axtarır.
+  // Məs. "Ferid Memmedov", "Fərid M." və ya "Memmedov Ferid" → "Fərid Məmmədov". Yalnız TƏK namizəd varsa qəbul olunur.
+  const plain = (x: string) => normName(x).replace(/ə/g, "e").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ğ/g, "g").replace(/ş/g, "s").replace(/ç/g, "c");
+  const people: { email: string; toks: string[] }[] = [];
+  for (const r of roster) for (const n of [r.waName, r.name]) if (n) people.push({ email: r.email, toks: plain(n).split(" ").filter(Boolean) });
+  const fuzzy = (raw: string): string | null => {
+    const toks = plain(raw).split(" ").filter(Boolean); if (!toks.length) return null;
+    const hit = (t: string, p: string) => t === p || (t.length >= 1 && t.length <= 2 && p.startsWith(t)) || (t.length >= 4 && (p.startsWith(t) || t.startsWith(p)) && Math.min(t.length, p.length) >= 4);
+    const found = new Set<string>();
+    for (const p of people) {
+      const full = toks.every((t) => p.toks.some((q) => hit(t, q)));
+      const strong = toks.filter((t) => t.length >= 3).length >= (toks.length > 1 ? 2 : 1) || (toks.length >= 2);
+      if (full && strong) found.add(p.email);
+    }
+    return found.size === 1 ? [...found][0] : null;
+  };
   return {
     byWhatsapp(sender: string) {
       const a = aliases.get(aliasKey(sender)); if (a) return a;
       const p = normPhone(sender); if (p.length === 9 && phone.has(p)) return phone.get(p)!;
-      return name.get(normName(sender)) || null;
+      return name.get(normName(sender)) || fuzzy(sender);
     },
     byUser(platform: "ig" | "tt" | "li" | "gh" | "kg" | "dc", u: string) { return user.get(`${platform}:${normUser(u)}`) || null; },
     byAny(v: string) {
@@ -187,7 +203,7 @@ export function makeMatcher(roster: RosterRow[], aliases: Map<string, string> = 
       const s = v.trim().toLowerCase();
       if (email.has(s)) return s;
       const p = normPhone(s); if (p.length === 9 && phone.has(p)) return phone.get(p)!;
-      return name.get(normName(s)) || null;
+      return name.get(normName(s)) || fuzzy(s);
     },
   };
 }
