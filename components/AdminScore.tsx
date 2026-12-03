@@ -88,7 +88,7 @@ export function ScoreTab() {
   useEffect(() => {
     if (!calc || !data || month !== thisMonth()) return;
     setRecord("stats", "rating", { month, rows: publicRows(calc.now, data.users), prevMonth: shiftMonth(month, -1),
-      prevTop: publicRows(calc.prev, data.users, 3), by: "admin", at: new Date().toISOString() }, false).catch(() => {});
+      prevTop: publicRows(calc.prev, data.users, 3), prevRows: publicRows(calc.prev, data.users), by: "admin", at: new Date().toISOString() }, false).catch(() => {});
   }, [calc, data, month]);
 
   const archive = async () => {

@@ -22,6 +22,6 @@ export async function publishRating() {
   for (const u of users) if (u.email) names.set(String(u.email).toLowerCase(), String(u.name || u.email));
   for (const r of roster as unknown as RosterRow[]) if (r.email) names.set(r.email, r.name || r.email);
   const now = computeMonth(month, signals, names), before = computeMonth(prev, signals, names);
-  await d.doc("stats/rating").set({ month, rows: publicRows(now, users), prevMonth: prev, prevTop: publicRows(before, users, 3), by: "cron", at: new Date().toISOString() });
+  await d.doc("stats/rating").set({ month, rows: publicRows(now, users), prevMonth: prev, prevTop: publicRows(before, users, 3), prevRows: publicRows(before, users), by: "cron", at: new Date().toISOString() });
   return { month, members: now.length, events: events.length };
 }

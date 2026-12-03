@@ -14,7 +14,7 @@ export default function Rating() {
   const { t, lang } = useLang();
   const { user } = useAuth();
   const rows = useLeaderboard(50);
-  const [meta, setMeta] = useState<{ month?: string; at?: string; prevMonth?: string; prevTop?: { name: string; total: number }[] }>({});
+  const [meta, setMeta] = useState<{ month?: string; at?: string; prevMonth?: string; prevTop?: { name: string; total: number }[]; prevRows?: { name: string; uid: string | null; total: number; rank: number }[] }>({});
   useEffect(() => { if (firebaseEnabled) getRecord("stats", "rating").then((d) => d && setMeta(d as typeof meta)).catch(() => {}); }, []);
   const az = lang === "az";
   const upd = meta.at ? new Date(meta.at).toLocaleString("ru-RU", { timeZone: "Asia/Baku", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
@@ -25,7 +25,13 @@ export default function Rating() {
       {!firebaseEnabled && <div className="banner">{az ? "Nümunə data göstərilir." : "Showing sample data."}</div>}
       <div className="cols">
         <div className="panel box">
-          {rows ? (rows.length ? <LbRows rows={rows} meId={user?.uid} /> : <p className="note">{az ? "Bu ay üçün hələ bal yoxdur. Fəal ol, ilk sən ol!" : "No scores yet this month."}</p>) : <p className="note">{t("loading")}</p>}
+          {rows ? (rows.length ? <LbRows rows={rows} meId={user?.uid} /> : <>
+            <p className="note">{az ? "Bu ay yeni başladı, ballar hələ toplanır. Fəal ol, ilk sən ol!" : "The month just started, points are still coming in."}</p>
+            {meta.prevRows && meta.prevRows.length > 0 && <>
+              <h3 style={{ marginTop: 18 }}>{az ? `${mName(meta.prevMonth)} nəticələri` : "Last month's results"}</h3>
+              <LbRows rows={meta.prevRows.map((r) => ({ id: r.uid || `p-${r.rank}`, name: r.name, points: r.total }))} meId={user?.uid} />
+            </>}
+          </>) : <p className="note">{t("loading")}</p>}
           {upd && <p className="note" style={{ marginTop: 10 }}>{az ? `Son yenilənmə: ${upd}` : `Updated: ${upd}`}</p>}
         </div>
         <div className="stack">
