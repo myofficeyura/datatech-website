@@ -9,7 +9,7 @@ import { aiReady } from "./ai";
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : typeof v === "string" ? Date.parse(v) || null : null);
 const tally = (vals: string[]) => { const m = new Map<string, number>(); for (const v of vals) { const k = (v || "").trim(); if (k) m.set(k, (m.get(k) || 0) + 1); } return [...m.entries()].sort((a, b) => b[1] - a[1]); };
 import { groupIds } from "@/lib/subgroups";
-const GROUP_NAMES: Record<string, string> = { baslangic: "Başlanğıc", analitika: "Data Analitika", ml: "Machine Learning", genai: "Generative AI və LLM", yaris: "Yarış komandası" };
+const GROUP_NAMES: Record<string, string> = { baslangic: "AI ilə data analizi", analitika: "Data Science", ml: "Machine Learning", genai: "Generative AI və LLM", yaris: "Yarış komandası" };
 const splitTally = (vals: string[]) => tally(vals.flatMap((v) => (v || "").split(/[,;]\s*/)));
 
 let cache: { at: number; data: unknown } | null = null;

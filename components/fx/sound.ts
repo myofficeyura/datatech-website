@@ -42,25 +42,57 @@ function tone(freq: number, dur: number, peak: number, type: OscillatorType = "s
   o.start(t); o.stop(t + dur + 0.05);
 }
 
+// Fon musiqisi: yumşaq akkord ardıcıllığı (Fmaj9 → Cmaj7 → Am9 → G6) və üstündə təsadüfi,
+// əks-səda ilə çalınan arpeciyo notları. Uğultu yoxdur: hər şey orta və yuxarı registrdədir.
+const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+const CHORDS = [
+  [53, 57, 60, 64, 67], // Fmaj9
+  [48, 55, 59, 64, 67], // Cmaj7
+  [57, 60, 64, 67, 71], // Am9
+  [55, 59, 62, 64, 69], // G6/9
+];
 function startPad() {
   const c = ac(); if (!c || !master || pad) return;
   const out = c.createGain(); out.gain.value = 0.0001;
-  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520; lp.Q.value = 0.7;
-  const lfo = c.createOscillator(), lfoG = c.createGain();
-  lfo.frequency.value = 0.07; lfoG.gain.value = 240; lfo.connect(lfoG).connect(lp.frequency);
-  const oscs = [110, 110.6, 164.8, 220.4].map((f, i) => {
-    const o = c.createOscillator(); o.type = i % 2 ? "triangle" : "sine"; o.frequency.value = f;
-    const g = c.createGain(); g.gain.value = i === 3 ? 0.05 : 0.12; o.connect(g).connect(lp); o.start(); return o;
-  });
-  lp.connect(out).connect(master);
-  lfo.start();
-  out.gain.exponentialRampToValueAtTime(0.22, c.currentTime + 2.5);
+  // Sadə "otaq" effekti: iki gecikmə xətti, geri əks-səda süzgəcdən keçir.
+  const wet = c.createGain(); wet.gain.value = 0.5;
+  const d1 = c.createDelay(1), d2 = c.createDelay(1), fb1 = c.createGain(), fb2 = c.createGain(), lp = c.createBiquadFilter();
+  d1.delayTime.value = 0.36; d2.delayTime.value = 0.53; fb1.gain.value = 0.38; fb2.gain.value = 0.32; lp.type = "lowpass"; lp.frequency.value = 2600;
+  d1.connect(fb1).connect(lp); lp.connect(d2).connect(fb2).connect(d1); d1.connect(wet); d2.connect(wet);
+  const bus = c.createGain(); bus.connect(out); bus.connect(d1); wet.connect(out);
+  out.connect(master);
+  out.gain.exponentialRampToValueAtTime(0.5, c.currentTime + 2);
+
+  const BAR = 4.2; let bar = 0, next = c.currentTime + 0.1, alive = true;
+  const voice = (freq: number, t: number, dur: number, peak: number, type: OscillatorType, atk: number) => {
+    const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
+    o.type = type; o.frequency.value = freq; f.type = "lowpass"; f.frequency.value = 1800;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f).connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.05);
+  };
+  const schedule = () => {
+    if (!alive) return;
+    while (next < c.currentTime + 1.2) {
+      const ch = CHORDS[bar % CHORDS.length];
+      // yumşaq pad akkordu
+      ch.forEach((m, i) => voice(mtof(m + 12), next + i * 0.04, BAR + 1.6, 0.028, i % 2 ? "triangle" : "sine", 1.1));
+      // arpeciyo: səkkizdə birlər, bəziləri boş qalır ki, nəfəs olsun
+      for (let k = 0; k < 8; k++) {
+        if (Math.random() < 0.38) continue;
+        const m = ch[(Math.random() * ch.length) | 0] + (Math.random() < 0.5 ? 24 : 12);
+        voice(mtof(m), next + k * (BAR / 8), 1.1, 0.045 + Math.random() * 0.02, "sine", 0.006);
+      }
+      next += BAR; bar++;
+    }
+  };
+  schedule(); const iv = setInterval(schedule, 250);
   pad = {
     stop: () => {
+      alive = false; clearInterval(iv);
       const t = c.currentTime;
-      out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t);
-      out.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
-      setTimeout(() => { oscs.forEach((o) => o.stop()); lfo.stop(); out.disconnect(); }, 900);
+      out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(Math.max(0.0001, out.gain.value), t);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + 1);
+      setTimeout(() => out.disconnect(), 1300);
     },
   };
 }

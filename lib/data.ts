@@ -104,8 +104,8 @@ export const POSTS: { slug: string; date: string; author: string; title: L; exce
 export type Mentor = { id: string; name: string; photo: string; title: L; topics: L; linkedin?: string; slots: string[] };
 /** Alt qruplar (1 Dec 2026). lead = TEAM id. */
 export const SUBGROUPS = [
-  { id: "baslangic", name: l("Başlanğıc", "Beginners"), about: l("Python və riyaziyyat sıfırdan.", "Python and maths from zero."), lead: "ramile" },
-  { id: "analitika", name: l("Data Analitika", "Data Analytics"), about: l("Excel, SQL, pandas, Power BI, dashboardlar.", "Excel, SQL, pandas, Power BI, dashboards."), lead: "leman" },
+  { id: "baslangic", name: l("AI ilə data analizi", "Data analysis with AI"), about: l("Data analizi süni intellekt alətləri ilə: Excel, pandas və AI köməkçiləri.", "Data analysis with AI tools: Excel, pandas and AI assistants."), lead: "ramile" },
+  { id: "analitika", name: l("Data Science", "Data Science"), about: l("Python, statistika, pandas, SQL və vizualizasiya.", "Python, statistics, pandas, SQL and visualisation."), lead: "leman" },
   { id: "ml", name: l("Machine Learning", "Machine Learning"), about: l("scikit-learn, modellər, Kaggle məsələləri.", "scikit-learn, models, Kaggle problems."), lead: "leman" },
   { id: "genai", name: l("Generative AI və LLM", "Generative AI & LLMs"), about: l("Prompt, API-lər, AI agentlər, chatbotlar.", "Prompting, APIs, AI agents, chatbots."), lead: "yusif-r" },
   { id: "yaris", name: l("Yarış komandası", "Competition team"), about: l("Hakaton və Kaggle yarışlarına birlikdə hazırlıq.", "Preparing for hackathons and Kaggle together."), lead: "turqut" },
