@@ -168,11 +168,13 @@ export function mergeImports(batches: Signal[][]): Signal[] {
 
 /** Üzvü telefon, WhatsApp adı, ad, sosial istifadəçi adı və ya e-poçt ilə tapır. */
 export function makeMatcher(roster: RosterRow[], aliases: Map<string, string> = new Map()) {
-  const phone = new Map<string, string>(), name = new Map<string, string>(), user = new Map<string, string>(), email = new Map<string, string>();
+  const phone = new Map<string, string>(), name = new Map<string, string>(), user = new Map<string, string>(), email = new Map<string, string>(), handle = new Map<string, string>();
   for (const r of roster) {
     email.set(r.email, r.email);
     if (r.phone) phone.set(r.phone, r.email);
     for (const n of [r.waName, r.name]) if (n) name.set(normName(n), r.email);
+    // WhatsApp-da "@istifadəçi" kimi görünənlər üçün: formdakı WhatsApp adı və bütün sosial istifadəçi adları.
+    for (const h of [r.waName, r.instagram, r.tiktok, r.discord, r.github, r.kaggle]) if (h) for (const t of String(h).split(/[,;\s/|]+/)) { const k = normUser(t); if (k.length >= 3 && !handle.has(k)) handle.set(k, r.email); else if (handle.get(k) !== r.email) handle.set(k, ""); }
     for (const [p, u] of [["ig", r.instagram], ["tt", r.tiktok], ["li", r.linkedin], ["gh", r.github], ["kg", r.kaggle], ["dc", r.discord]]) if (u) user.set(`${p}:${u}`, r.email);
   }
   // Ad tam düz gəlməyəndə: hərfləri sadələşdirib (ə→e, ş→s...) sözlərə görə axtarır.
@@ -195,6 +197,7 @@ export function makeMatcher(roster: RosterRow[], aliases: Map<string, string> = 
     byWhatsapp(sender: string) {
       const a = aliases.get(aliasKey(sender)); if (a) return a;
       const p = normPhone(sender); if (p.length === 9 && phone.has(p)) return phone.get(p)!;
+      const h = handle.get(normUser(sender)); if (h) return h;
       return name.get(normName(sender)) || fuzzy(sender);
     },
     byUser(platform: "ig" | "tt" | "li" | "gh" | "kg" | "dc", u: string) { return user.get(`${platform}:${normUser(u)}`) || null; },
