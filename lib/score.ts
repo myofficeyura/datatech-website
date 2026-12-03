@@ -212,20 +212,28 @@ export function makeMatcher(roster: RosterRow[], aliases: Map<string, string> = 
 export function parseWhatsapp(text: string): { day: string; sender: string; body: string; time?: string }[] {
   const out: { day: string; sender: string; body: string; time?: string }[] = [];
   const re = /^‎?\[?(\d{1,2})[./-](\d{1,2})[./-](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(?:[AP]M)?\]?\s*(?:-\s*)?([^:]{1,80}?):\s(.*)$/i;
+  const stamp = /^‎?\[?(\d{1,2})[./-](\d{1,2})[./-](\d{2,4}),?\s+\d{1,2}:\d{2}/;
+  const lines = text.split(/\r?\n/).map((raw) => raw.replace(/[‎ ]/g, " ").trim());
+  // Tarix sırasını bütün fayla görə təyin edirik (03.12.2026 düzəlişi): iPhone/ABŞ formatı 11/19/26 (ay/gün),
+  // Azərbaycan formatı 19.11.26 (gün/ay). Əvvəllər 12/01/26 kimi sətirlər səhvən 12 yanvar oxunurdu.
+  let monthFirst = false, dayFirst = false;
+  for (const l of lines) { const m = l.match(stamp); if (!m) continue; if (Number(m[2]) > 12) monthFirst = true; if (Number(m[1]) > 12) dayFirst = true; }
+  if (monthFirst && dayFirst) monthFirst = false;
+  if (!monthFirst && !dayFirst && lines.some((l) => stamp.test(l) && /\d\s*[AP]M\]/i.test(l.slice(0, 40)))) monthFirst = true; // AM/PM = ABŞ formatı
   let last: { day: string; sender: string; body: string; time?: string } | null = null;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/[‎ ]/g, " ").trim();
+  for (const line of lines) {
+    // "[tarix] - ... joined via invite link" kimi sistem sətirləri (iPhone): mesaj deyil.
+    if (stamp.test(line) && /^‎?\[[^\]]+\]\s*-\s/.test(line)) { last = null; continue; }
     const m = line.match(re);
     if (m) {
       let [, d, mo, y] = m; if (y.length === 2) y = "20" + y;
-      // ay/gün sırası: gün 12-dən böyükdürsə aydındır, yoxsa D.M (Azərbaycan formatı) qəbul edilir
-      if (Number(mo) > 12) [d, mo] = [mo, d];
-      // saat (12 saatlıq formatda PM-i 24 saata çeviririk)
+      if (monthFirst || Number(mo) > 12) [d, mo] = [mo, d];
       let hh = Number(m[4]); const pm = /\d\s*PM\]?\s*/i.test(line.slice(0, 40)), am = /\d\s*AM\]?\s*/i.test(line.slice(0, 40));
       if (pm && hh < 12) hh += 12; if (am && hh === 12) hh = 0;
       last = { day: `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`, sender: m[6].trim(), body: m[7], time: `${String(hh).padStart(2, "0")}:${m[5]}` };
       out.push(last);
-    } else if (last && line) last.body += "\n" + line; // çoxsətirli mesaj
+    } else if (stamp.test(line)) last = null; // tanınmayan sistem sətri
+    else if (last && line) last.body += "\n" + line; // çoxsətirli mesaj
   }
   return out;
 }
