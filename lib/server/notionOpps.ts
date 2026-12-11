@@ -1,6 +1,7 @@
 // Notion "DataTech Fürsətlər" bazasından sədrin təsdiq etdiyi fürsətləri oxuyur.
 // Saytda görünür: Status Təsdiq / Saytda / Göndərməyə hazır VƏ son qeydiyyat tarixi var VƏ tarix keçməyib.
-// Son tarixi olmayan fürsət saytda heç vaxt görünmür. Tarixi keçən arxivə düşür (gecə cron Status-u "Arxiv" edir).
+// Son tarixi olmayan fürsət saytda heç vaxt görünmür. Tarixi keçən dərhal saytdan çıxır və Status-u "Arxiv" olur
+// (sayt hər sorğuda yoxlayır; gecə cron da ehtiyat üçün eyni işi görür).
 // Lazım olan env: NOTION_TOKEN (Notion inteqrasiya tokeni, gizli). İstəyə bağlı: NOTION_OPPS_DATA_SOURCE_ID, NOTION_OPPS_DATABASE_ID.
 // Bu fayl heç nə import etmir ki, ayrıca test oluna bilsin.
 
@@ -100,11 +101,24 @@ async function rows(statuses: string[]): Promise<NotionOpp[]> {
   throw lastErr instanceof Error ? lastErr : new Error("Notion oxunmadı");
 }
 
-/** Saytda göstəriləcək Notion fürsətləri. NOTION_TOKEN yoxdursa boş siyahı. */
+/** Saytda göstəriləcək Notion fürsətləri. NOTION_TOKEN yoxdursa boş siyahı.
+ *  Tarixi keçən təsdiqlənmiş sətir görən kimi Notion-da Status "Arxiv" olur. */
 export async function notionOpps(): Promise<NotionOpp[]> {
   if (!notionReady()) return [];
   const today = bakuDay();
-  return (await rows(SHOW_STATUSES)).filter((o) => isPublic(o, today));
+  const all = await rows(SHOW_STATUSES);
+  const due = all.filter((o) => o.deadline && o.deadline < today);
+  if (due.length) await Promise.allSettled(due.map(setArchived));
+  return all.filter((o) => isPublic(o, today));
+}
+
+async function setArchived(o: NotionOpp) {
+  const r = await fetch(`https://api.notion.com/v1/pages/${o.pageId}`, {
+    method: "PATCH", cache: "no-store", signal: AbortSignal.timeout(8000),
+    headers: { Authorization: `Bearer ${token()}`, "Notion-Version": "2022-06-28", "Content-Type": "application/json" },
+    body: JSON.stringify({ properties: { Status: { select: { name: ARCHIVE_STATUS } } } }),
+  }).catch(() => null);
+  return r ? r.status : 0;
 }
 
 /** Admin panel üçün: təsdiqlənmiş + arxivdəki bütün Notion fürsətləri (filtrsiz). */
@@ -121,13 +135,9 @@ export async function archiveExpiredNotion() {
   const due = (await rows(SHOW_STATUSES)).filter((o) => o.deadline && o.deadline < today);
   let archived = 0; const failed: string[] = []; let readOnly = false;
   for (const o of due) {
-    const r = await fetch(`https://api.notion.com/v1/pages/${o.pageId}`, {
-      method: "PATCH", cache: "no-store", signal: AbortSignal.timeout(10000),
-      headers: { Authorization: `Bearer ${token()}`, "Notion-Version": "2022-06-28", "Content-Type": "application/json" },
-      body: JSON.stringify({ properties: { Status: { select: { name: ARCHIVE_STATUS } } } }),
-    }).catch(() => null);
-    if (r?.ok) archived++;
-    else { if (r?.status === 403) readOnly = true; failed.push(`${o.title.slice(0, 40)} (${r?.status || "şəbəkə"})`); }
+    const st = await setArchived(o);
+    if (st >= 200 && st < 300) archived++;
+    else { if (st === 403) readOnly = true; failed.push(`${o.title.slice(0, 40)} (${st || "şəbəkə"})`); }
   }
   return { due: due.length, archived, ...(failed.length ? { failed } : {}), ...(readOnly ? { readOnly: "Notion inteqrasiyasında 'Update content' icazəsi yoxdur" } : {}) };
 }

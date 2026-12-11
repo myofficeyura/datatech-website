@@ -283,6 +283,9 @@ async function firestoreOpps(): Promise<PublicOpp[]> {
   if (!adminReady()) return [];
   const day = today();
   const s = await db().collection(COL).where("status", "==", "live").get();
+  // Qeydiyyat tarixi keçən görən kimi arxivə köçür (gecəni gözləmir).
+  const due = s.docs.filter((d) => { const dl = d.data().deadline; return dl && dl < day; });
+  if (due.length) await Promise.allSettled(due.map((d) => d.ref.update({ status: "expired", expiredAt: FieldValue.serverTimestamp() })));
   return s.docs.map((x) => ({ id: x.id, ...x.data() }) as Opp & { approved?: boolean; createdAt?: { toMillis(): number } })
     // Son qeydiyyat tarixi məcburidir: tarixsiz və ya tarixi keçən fürsət saytda görünmür.
     .filter((o) => Boolean(o.deadline) && o.deadline >= day)

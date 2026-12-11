@@ -69,7 +69,7 @@ export function OppsTab() {
     <div className="stack">
       <section className="panel box a-card">
         <h3>Fürsətlər<span style={{ display: "flex", gap: 8 }}><button className="btn sec sm" type="button" disabled={busy} onClick={archiveNow}>Bitənləri indi arxivlə</button><a className="btn sec sm" href="/imkanlar" target="_blank">Səhifəyə bax</a></span></h3>
-        <p className="note">Burada həm əl ilə əlavə etdiklərin, həm də Notion-da Təsdiq etdiklərin görünür (saytdakı siyahı ilə eynidir). Son qeydiyyat tarixi məcburidir. Qeydiyyatı bitənlər hər gecə 00:00-da özü arxivə köçür: saytdan çıxır, silinmir, yalnız burada &quot;Arxiv&quot;də görünür. Notion fürsətləri Notion-da düzəldilir. (AI axtarışı dayandırılıb; onun köhnə tapıntıları saytda göstərilmir.)</p>
+        <p className="note">Burada həm əl ilə əlavə etdiklərin, həm də Notion-da Təsdiq etdiklərin görünür (saytdakı siyahı ilə eynidir). Son qeydiyyat tarixi məcburidir. Qeydiyyat tarixi keçən fürsət dərhal özü arxivə köçür: saytdan çıxır, silinmir, yalnız burada &quot;Arxiv&quot;də görünür. Notion-da etdiyin dəyişiklik saytda 10-20 saniyəyə görünür; Notion fürsətləri Notion-da düzəldilir. (AI axtarışı dayandırılıb; onun köhnə tapıntıları saytda göstərilmir.)</p>
         {msg && <div className="banner" onClick={() => setMsg("")}>{msg}</div>}
       </section>
 
