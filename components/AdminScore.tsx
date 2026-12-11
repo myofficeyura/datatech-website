@@ -305,7 +305,7 @@ function ImportPanel({ data, onSaved }: { data: Data; onSaved: (msg: string) => 
           {!data.roster.length && <p className="note">Əvvəlcə üzv siyahısını yüklə.</p>}
         </section>
         <section className="panel box a-card"><h3>3. Sosial media, tədbir, dərs, töhfə</h3>
-          <p className="note">Tariel və komanda həftəlik cədvəl doldurur: tarix, platforma, kim, hərəkət, say. <button type="button" className="linkbtn" onClick={template}>Nümunə CSV yüklə</button></p>
+          <p className="note">Komanda həftəlik cədvəl doldurur: tarix, platforma, kim, hərəkət, say. <button type="button" className="linkbtn" onClick={template}>Nümunə CSV yüklə</button></p>
           <input type="file" disabled={busy || !data.roster.length} onChange={(e) => { onFile("manual", e.target.files?.[0]); e.target.value = ""; }} />
         </section>
         <section className="panel box a-card"><h3>Avtomatik gələnlər</h3>
