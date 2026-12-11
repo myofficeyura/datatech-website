@@ -4,7 +4,8 @@
 import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { baku } from "@/lib/auto";
-import { db } from "./admin";
+import { adminReady, db } from "./admin";
+import { notionOpps } from "./notionOpps";
 import { aiReady } from "./ai";
 
 export const OPP_TYPES = ["yarış", "hakaton", "təlim", "təcrübə", "könüllülük", "təqaüd", "tədbir"] as const;
@@ -266,16 +267,45 @@ Mətnlər Azərbaycan dilində. Cavabın sonunda bu formatda JSON massivi ver:
   return { model, found: list.length, added, dup, rejected, expired, notes, why: why.slice(0, 12) };
 }
 
-/** Saytda göstəriləcək açıq fürsətlər. */
-export async function publicOpps() {
+// Notion fürsətlərinin kart şəkli (linkin og:image-i). 12 saat yaddaşda saxlanır ki, hər sorğuda səhifə açılmasın.
+const imgCache = new Map<string, { image: string; at: number }>();
+async function cardImage(link: string): Promise<string> {
+  const c = imgCache.get(link); if (c && Date.now() - c.at < 12 * 36e5) return c.image;
+  const image = await Promise.race([pageImage(link), new Promise<string>((r) => setTimeout(() => r(""), 5000))]).catch(() => "");
+  imgCache.set(link, { image, at: Date.now() });
+  return image;
+}
+
+type PublicOpp = { id: string; title: string; org: string; type: string; deadline: string; link: string; page: string; desc: string; place: string; online: boolean; image: string; source: string };
+
+/** Admin paneldən (Firestore) əlavə olunan açıq fürsətlər. */
+async function firestoreOpps(): Promise<PublicOpp[]> {
+  if (!adminReady()) return [];
   const day = today();
   const s = await db().collection(COL).where("status", "==", "live").get();
-  const items = s.docs.map((x) => ({ id: x.id, ...x.data() }) as Opp & { approved?: boolean; createdAt?: { toMillis(): number } })
+  return s.docs.map((x) => ({ id: x.id, ...x.data() }) as Opp & { approved?: boolean; createdAt?: { toMillis(): number } })
     .filter((o) => !o.deadline || o.deadline >= day)
     // 29 Nov: AI axtarışı dayandırıldı (Yura). Saytda yalnız admin əl ilə əlavə etdikləri görünür; AI tapıntıları bazada qalır.
     .filter((o) => o.source === "admin" || o.approved)
     // Tarixsiz AI tapıntıları 45 gündən sonra göstərilmir.
     .filter((o) => o.deadline || o.source === "admin" || !o.createdAt || Date.now() - o.createdAt.toMillis() < 45 * 864e5)
     .map(({ id, title, org, type, deadline, link, apply, desc, place, online, image, source }) => ({ id, title, org, type, deadline, link: apply || link, page: link, desc, place, online, image: image || "", source }));
+}
+
+/** Saytda göstəriləcək açıq fürsətlər: admin paneldən əlavə olunanlar + Notion-da Təsdiq edilənlər.
+ *  Bir mənbə xəta versə, o biri yenə göstərilir. Eyni link iki yerdə varsa, admin paneldəki qalır. */
+export async function publicOpps() {
+  const [fs, nt] = await Promise.allSettled([firestoreOpps(), notionOpps()]);
+  if (fs.status === "rejected") console.error("opps firestore", fs.reason);
+  if (nt.status === "rejected") console.error("opps notion", nt.reason);
+  if (fs.status === "rejected" && nt.status === "rejected") throw fs.reason;
+  const items: PublicOpp[] = fs.status === "fulfilled" ? fs.value : [];
+  const seen = new Set(items.flatMap((o) => [oppId(o.link), oppId(o.page)]));
+  const fromNotion = nt.status === "fulfilled" ? nt.value.filter((o) => { const k = oppId(o.link); if (seen.has(k)) return false; seen.add(k); return true; }) : [];
+  const withImg = await Promise.all(fromNotion.map(async (o) => ({
+    id: o.id, title: o.title, org: o.org, type: o.type, deadline: o.deadline, link: o.link, page: o.link, desc: o.desc,
+    place: o.place, online: o.online, image: (await cardImage(o.link)) || o.story, source: o.source,
+  })));
+  items.push(...withImg);
   return items.sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"));
 }
