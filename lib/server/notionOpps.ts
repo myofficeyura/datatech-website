@@ -1,5 +1,6 @@
 // Notion "DataTech Fürsətlər" bazasından sədrin təsdiq etdiyi fürsətləri oxuyur.
 // Status: Təsdiq / Saytda / Göndərməyə hazır olanlar saytda görünür; Gözləyir, Rədd, Arxiv görünmür.
+// Son tarixi keçən fürsət özü gizlənir; son tarixi yoxdursa, tapıldığı gündən 30 gün sonra gizlənir.
 // Lazım olan env: NOTION_TOKEN (Notion inteqrasiya tokeni, gizli). İstəyə bağlı: NOTION_OPPS_DATA_SOURCE_ID, NOTION_OPPS_DATABASE_ID.
 // Bu fayl heç nə import etmir ki, ayrıca test oluna bilsin.
 
@@ -26,7 +27,11 @@ type Prop = {
   select?: { name?: string } | null; status?: { name?: string } | null; date?: { start?: string } | null;
   files?: { type?: string; file?: { url?: string }; external?: { url?: string } }[];
 };
-type Page = { id: string; properties?: Record<string, Prop>; in_trash?: boolean; archived?: boolean };
+type Page = { id: string; properties?: Record<string, Prop>; in_trash?: boolean; archived?: boolean; created_time?: string };
+
+// Son tarixi olmayan fürsət "Tarix tapıldı"dan (yoxdursa sətrin yaradılma günündən) bu qədər gün sonra saytdan düşür.
+export const NO_DEADLINE_DAYS = 30;
+const addDays = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
 const text = (p?: Prop) => ((p?.title || p?.rich_text || []).map((t) => t.plain_text || "").join("")).trim();
 const sel = (p?: Prop) => String(p?.select?.name || p?.status?.name || "").trim();
@@ -43,6 +48,10 @@ export function mapPage(pg: Page, today = bakuDay()): NotionOpp | null {
   if (!title || !/^https:\/\/\S+$/.test(link)) return null;
   const deadline = day(P["Son tarix"]);
   if (deadline && deadline < today) return null;
+  if (!deadline) {
+    const found = day(P["Tarix tapıldı"]) || String(pg.created_time || "").slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(found) && addDays(found, NO_DEADLINE_DAYS) < today) return null;
+  }
   const rawType = sel(P["Növ"]).toLowerCase();
   const place = text(P["Yer"]).slice(0, 80);
   const who = text(P["Kimlər üçün"]);

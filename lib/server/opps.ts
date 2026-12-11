@@ -287,8 +287,8 @@ async function firestoreOpps(): Promise<PublicOpp[]> {
     .filter((o) => !o.deadline || o.deadline >= day)
     // 29 Nov: AI axtarışı dayandırıldı (Yura). Saytda yalnız admin əl ilə əlavə etdikləri görünür; AI tapıntıları bazada qalır.
     .filter((o) => o.source === "admin" || o.approved)
-    // Tarixsiz AI tapıntıları 45 gündən sonra göstərilmir.
-    .filter((o) => o.deadline || o.source === "admin" || !o.createdAt || Date.now() - o.createdAt.toMillis() < 45 * 864e5)
+    // Son tarixi olmayan fürsətlər (admin paneldəkilər də) əlavə olunandan 45 gün sonra göstərilmir.
+    .filter((o) => o.deadline || !o.createdAt || Date.now() - o.createdAt.toMillis() < 45 * 864e5)
     .map(({ id, title, org, type, deadline, link, apply, desc, place, online, image, source }) => ({ id, title, org, type, deadline, link: apply || link, page: link, desc, place, online, image: image || "", source }));
 }
 
