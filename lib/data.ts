@@ -33,25 +33,13 @@ export const TEAM: Member[] = [
     role: l("Data Science və karyera mentoru", "Data Science & career mentor"),
     bio: l("CV, LinkedIn, proqramlar və elanlar. Üzvlərə 1:1 dəstək. LinkedIn səhifəsini idarə edir.",
            "CVs, LinkedIn, programs and announcements. 1:1 support for members. Runs the LinkedIn page.") },
-  { id: "turqut", name: "Turqut Abbaslı", photo: "/img/team/turqut.webp", linkedin: "https://www.linkedin.com/in/turgutabbaslijeyn",
-    role: l("Yarışlar və hakatonlar", "Competitions & hackathons"),
-    bio: l("Yarışlar, hackathonlar, sessiyalar, otaqlar və logistika. Daxili və xarici şəbəkələşmə.",
-           "Competitions, hackathons, sessions, rooms and logistics. Internal and external networking.") },
-  { id: "tariel", name: "Tariel Cəbrayılov", photo: "/img/team/tariel.webp", linkedin: "https://www.linkedin.com/in/taryel-jabrayilov-3a0a16370",
-    role: l("SMM və üzv cəlbi", "SMM & recruitment"),
-    bio: l("TikTok və Instagram, aktiv tələbələr haqqında videolar, yeni üzvlərin cəlbi.",
-           "TikTok and Instagram, videos about active students, bringing in new members.") },
   { id: "ramile", name: "Ramilə Məmmədli", photo: "/img/team/ramile.webp", linkedin: "https://www.linkedin.com/in/ramil%C9%99-m%C9%99mm%C9%99dli-499a38450",
-    role: l("Texnologiya və sayt", "Tech & website"),
+    role: l("Sədr müavini · texnologiya və sayt", "Vice-chair · tech & website"),
     bio: l("Sayt, açıq dərslər və imtahanlar, yarış sualları, sənədləşmə, arxiv və planlaşdırma.",
            "Website, open lessons and exams, contest questions, documentation, archive and planning.") },
   { id: "zehra", name: "Zəhra Ağayeva", photo: "/img/team/zehra.webp", linkedin: "https://www.linkedin.com/in/zahra-aghayeva-2944792a9",
     role: l("Ümumi təşkilatçı", "General organiser"),
     bio: l("Ümumi dəstək və yeni üzvlərin cəlbi.", "General support and recruiting new members.") },
-  { id: "yusif-r", name: "Yusif Rüstəmli", photo: "/img/team/yusif-r.webp", linkedin: "https://www.linkedin.com/in/yusif-rustamli-3769b3387",
-    role: l("AI üzrə mütəxəssis", "AI specialist"),
-    bio: l("İcmada süni intellekt istiqamətinə cavabdehdir.",
-           "Leads the community's AI track.") },
 ];
 
 export const PARTNERS = [
@@ -107,8 +95,8 @@ export const SUBGROUPS = [
   { id: "baslangic", name: l("AI ilə data analizi", "Data analysis with AI"), about: l("Data analizi süni intellekt alətləri ilə: Excel, pandas və AI köməkçiləri.", "Data analysis with AI tools: Excel, pandas and AI assistants."), lead: "ramile" },
   { id: "analitika", name: l("Data Science", "Data Science"), about: l("Python, statistika, pandas, SQL və vizualizasiya.", "Python, statistics, pandas, SQL and visualisation."), lead: "leman" },
   { id: "ml", name: l("Machine Learning", "Machine Learning"), about: l("scikit-learn, modellər, Kaggle məsələləri.", "scikit-learn, models, Kaggle problems."), lead: "leman" },
-  { id: "genai", name: l("Generative AI və LLM", "Generative AI & LLMs"), about: l("Prompt, API-lər, AI agentlər, chatbotlar.", "Prompting, APIs, AI agents, chatbots."), lead: "yusif-r" },
-  { id: "yaris", name: l("Yarış komandası", "Competition team"), about: l("Hakaton və Kaggle yarışlarına birlikdə hazırlıq.", "Preparing for hackathons and Kaggle together."), lead: "turqut" },
+  { id: "genai", name: l("Generative AI və LLM", "Generative AI & LLMs"), about: l("Prompt, API-lər, AI agentlər, chatbotlar.", "Prompting, APIs, AI agents, chatbots."), lead: "ramile" },
+  { id: "yaris", name: l("Yarış komandası", "Competition team"), about: l("Hakaton və Kaggle yarışlarına birlikdə hazırlıq.", "Preparing for hackathons and Kaggle together."), lead: "" },
 ];
 
 export const MENTORS: Mentor[] = [
