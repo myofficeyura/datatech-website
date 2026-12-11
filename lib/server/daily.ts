@@ -8,6 +8,7 @@ import { rebuildChatScore } from "./rebuild";
 import { rollupSite } from "./site";
 import { pullMemberSheet } from "./sheetPull";
 import { fetchInstagram, fetchTiktok, socialError } from "./social";
+import { archiveExpiredOpps } from "./opps";
 
 export async function runDaily(by: string) {
   const results: Record<string, unknown> = {};
@@ -31,7 +32,8 @@ export async function runDaily(by: string) {
   } else results.ai = { skipped: "GEMINI_API_KEY yoxdur" };
   // Saytdakı ictimai reytinq (admin paneldəki ilə eyni alqoritm).
   await step("rating", () => publishRating());
-  // Fürsətlər: keçənləri arxivləyir, AI yenilərini tapır (AI yoxdursa yalnız arxivləmə).
+  // Fürsətlər: qeydiyyat tarixi keçənləri arxivə köçürür (admin panel + Notion). AI axtarışı dayandırılıb.
+  await step("opps_archive", () => archiveExpiredOpps());
   // Bot uzun müddət susubsa xəbərdarlıq.
   const wa = (await db().doc("auto_status/whatsapp").get()).data();
   const hb = wa?.heartbeatAt?.toMillis?.();

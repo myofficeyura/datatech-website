@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { baku } from "@/lib/auto";
 import { adminReady, db } from "./admin";
-import { notionOpps } from "./notionOpps";
+import { archiveExpiredNotion, notionOpps } from "./notionOpps";
 import { aiReady } from "./ai";
 
 export const OPP_TYPES = ["yarış", "hakaton", "təlim", "təcrübə", "könüllülük", "təqaüd", "tədbir"] as const;
@@ -284,11 +284,10 @@ async function firestoreOpps(): Promise<PublicOpp[]> {
   const day = today();
   const s = await db().collection(COL).where("status", "==", "live").get();
   return s.docs.map((x) => ({ id: x.id, ...x.data() }) as Opp & { approved?: boolean; createdAt?: { toMillis(): number } })
-    .filter((o) => !o.deadline || o.deadline >= day)
+    // Son qeydiyyat tarixi məcburidir: tarixsiz və ya tarixi keçən fürsət saytda görünmür.
+    .filter((o) => Boolean(o.deadline) && o.deadline >= day)
     // 29 Nov: AI axtarışı dayandırıldı (Yura). Saytda yalnız admin əl ilə əlavə etdikləri görünür; AI tapıntıları bazada qalır.
     .filter((o) => o.source === "admin" || o.approved)
-    // Tarixsiz AI tapıntıları 45 gündən sonra göstərilmir.
-    .filter((o) => o.deadline || o.source === "admin" || !o.createdAt || Date.now() - o.createdAt.toMillis() < 45 * 864e5)
     .map(({ id, title, org, type, deadline, link, apply, desc, place, online, image, source }) => ({ id, title, org, type, deadline, link: apply || link, page: link, desc, place, online, image: image || "", source }));
 }
 
@@ -308,4 +307,21 @@ export async function publicOpps() {
   })));
   items.push(...withImg);
   return items.sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"));
+}
+
+/** Gecə cron: qeydiyyat tarixi keçən fürsətləri arxivə köçürür (silinmir, admin paneldə "Arxiv"də qalır).
+ *  Admin paneldəkilər status "expired" olur, Notion-dakıların Status-u "Arxiv" olur. */
+export async function archiveExpiredOpps() {
+  const out: Record<string, unknown> = {};
+  if (adminReady()) {
+    const day = today(); let n = 0;
+    const live = await db().collection(COL).where("status", "==", "live").get();
+    for (const doc of live.docs) {
+      const x = doc.data();
+      if (x.deadline && x.deadline < day) { await doc.ref.update({ status: "expired", expiredAt: FieldValue.serverTimestamp() }); n++; }
+    }
+    out.admin = n;
+  }
+  try { out.notion = await archiveExpiredNotion(); } catch (e) { out.notion = { error: String((e as Error)?.message || e).slice(0, 200) }; }
+  return out;
 }
